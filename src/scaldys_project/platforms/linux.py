@@ -29,6 +29,8 @@ the same way: ``@NAME@``, ``@VERSION@``, ``@EXE@``, ``@ARCH@``, ``@GLIBC@`` and
 
 import logging
 import platform
+import re
+import shutil
 import sys
 import tarfile
 from importlib import resources
@@ -55,6 +57,8 @@ logger = logging.getLogger(__name__)
 
 #: The scripts of the archive, rendered from the templates or the project's own.
 SCRIPTS = ("install.sh", "uninstall.sh")
+#: The script that creates the environment in ``pyruntime`` mode, in ``bin/``.
+PYRUNTIME_SCRIPT = "setup_pyruntime.sh"
 
 #: The names ``uname -m`` and ``platform.machine()`` give an architecture.
 _MACHINE_ALIASES = {"amd64": "x86_64", "x64": "x86_64", "arm64": "aarch64"}
@@ -147,6 +151,7 @@ class LinuxBuildEnvironment(BuildEnvironment):
             "ARCH": self.arch,
             "GLIBC": self.glibc,
             "MODE": self.deployment_mode,
+            "OFFLINE": "1" if self.linux.bundle_pyruntime else "0",
         }
 
     def script_source(self, name: str) -> str:
@@ -194,6 +199,8 @@ class LinuxBuildEnvironment(BuildEnvironment):
                 )
             if self.deployment_mode == "pyinstaller" and not self.pyinstaller_exe_path.exists():
                 missing.append(f"PyInstaller (pyinstaller) at {self.pyinstaller_exe_path}")
+            if self.deployment_mode == "pyruntime" and not shutil.which("uv"):
+                missing.append("uv in PATH (bundled into the archive in pyruntime mode)")
         if require_sphinx and not self.sphinx_exe_path.exists():
             missing.append(f"Sphinx (sphinx-build) at {self.sphinx_exe_path}")
         if missing:
@@ -251,7 +258,7 @@ class LinuxBuildEnvironment(BuildEnvironment):
                 f"{self.linux.architectures}."
             )
         if self.script_dir_path.is_dir():
-            known = {*SCRIPTS, "setup_pyruntime.sh"}
+            known = {*SCRIPTS, PYRUNTIME_SCRIPT}
             for path in sorted(self.script_dir_path.iterdir()):
                 if path.is_file() and path.suffix == ".sh" and path.name not in known:
                     issues.append(
@@ -302,7 +309,8 @@ class LinuxPackager:
         Raises
         ------
         RuntimeError
-            In ``pyinstaller`` mode, when the PyInstaller output is missing.
+            In ``pyinstaller`` mode, when the PyInstaller output is missing; in
+            ``pyruntime`` mode, when the wheel is missing.
         """
         env = self.env
         root = env.archive_staging_dir_path
@@ -317,6 +325,8 @@ class LinuxPackager:
                     "run the build step first."
                 )
             safe_copytree(frozen, root / "bin", dirs_exist_ok=True)
+        elif env.deployment_mode == "pyruntime":
+            self._stage_pyruntime(root)
 
         if env.examples_dir_path.is_dir():
             safe_copytree(env.examples_dir_path, root / "examples", dirs_exist_ok=True)
@@ -329,6 +339,75 @@ class LinuxPackager:
                 render(env.script_source(name), values), encoding="utf-8", newline="\n"
             )
         return root
+
+    def _stage_pyruntime(self, root: Path) -> None:
+        """
+        Stage what ``install.sh`` needs to create the environment.
+
+        ``bin/setup_pyruntime.sh``, ``bin/uv`` (the ``uv`` of the build machine,
+        a Linux binary on a native build), ``.python-version``, and ``wheels/``
+        with the project's wheel and those of its internal dependencies; with
+        ``bundle_pyruntime`` also the wheels of every other dependency, for an
+        offline install.
+        """
+        env = self.env
+        bin_dir = root / "bin"
+        bin_dir.mkdir(parents=True, exist_ok=True)
+        script = bin_dir / PYRUNTIME_SCRIPT
+        script.write_text(
+            render(env.script_source(PYRUNTIME_SCRIPT), env.script_values()),
+            encoding="utf-8",
+            newline="\n",
+        )
+        safe_copy(env.python_version_file_path, root / ".python-version")
+        uv = shutil.which("uv")
+        if uv and sys.platform.startswith("linux"):
+            safe_copy(Path(uv), bin_dir / "uv")
+        else:
+            logger.warning(
+                "  No Linux uv to bundle: install.sh will need uv on the target machine."
+            )
+
+        wheels = root / "wheels"
+        wheels.mkdir(parents=True, exist_ok=True)
+        own = [w for w in linux_wheels(env.dist_wheels_dir_path) if _is_project_wheel(env, w)]
+        if not own:
+            raise RuntimeError(
+                f"No Linux or pure wheel of {env.project_name} {env.version} in "
+                f"'{env.dist_wheels_dir_path}': run the build step first."
+            )
+        for wheel in [*own, *linux_wheels(env.internal_wheels_dir_path)]:
+            safe_copy(wheel, wheels / wheel.name)
+        if env.linux.bundle_pyruntime:
+            self._download_dependencies(wheels)
+
+    def _download_dependencies(self, wheels: Path) -> None:
+        """Download the wheels of every dependency into *wheels* (offline install)."""
+        env = self.env
+        uv = shutil.which("uv")
+        if not uv:
+            raise RuntimeError("uv not found in PATH: cannot bundle the dependency wheels.")
+        python_version = env.python_version_file_path.read_text(encoding="utf-8").strip()
+        logger.info("[bold]Downloading the wheels of the dependencies (offline install)...[/bold]")
+        env.run_command(
+            [
+                uv,
+                "tool",
+                "run",
+                "--python",
+                python_version,
+                "pip",
+                "download",
+                "--quiet",
+                "--only-binary=:all:",
+                "--dest",
+                str(wheels),
+                "--find-links",
+                str(wheels),
+                f"{env.project_name}=={env.version}",
+            ],
+            "Failed to download the dependency wheels",
+        )
 
     def _licences(self, root: Path) -> None:
         """
@@ -374,7 +453,7 @@ class LinuxPackager:
         target = self.env.archive_file_path
         target.parent.mkdir(parents=True, exist_ok=True)
         safe_unlink(target)
-        executable_names = {*SCRIPTS, self.env.exe_name, "setup_pyruntime.sh"}
+        executable_names = {*SCRIPTS, self.env.exe_name, PYRUNTIME_SCRIPT, "uv"}
 
         def mode(info: tarfile.TarInfo) -> tarfile.TarInfo:
             info.uid = info.gid = 0
@@ -403,6 +482,27 @@ class LinuxPackager:
             copy_public_docs(self.env, self.env.artifacts_dir_path / "documentation")
             return
         self.archive(self.stage())
+
+
+def linux_wheels(directory: Path) -> list[Path]:
+    """
+    Return the wheels of *directory* that install on Linux: pure or Linux-tagged.
+
+    ``dist/`` may hold the Windows wheels of the same version as well.
+    """
+    if not directory.is_dir():
+        return []
+    return sorted(
+        w
+        for w in directory.glob("*.whl")
+        if w.name.endswith("-none-any.whl") or "linux" in w.name.rsplit("-", 1)[-1]
+    )
+
+
+def _is_project_wheel(env: BuildEnvironment, wheel: Path) -> bool:
+    """Whether *wheel* is the project's own, of its current version."""
+    dist = re.sub(r"[-_.]+", "_", env.project_name).lower()
+    return wheel.name.lower().startswith(f"{dist}-{env.version}-".lower())
 
 
 def _is_licence(path: Path, dist_info: Path) -> bool:

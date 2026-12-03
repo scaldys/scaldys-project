@@ -28,6 +28,13 @@
       versions side by side) and ``uninstall.sh``. A project may replace a script
       in ``[linux] script_dir``. Cleaning for Linux leaves the other platforms'
       artifacts and wheels alone.
+    - ``pyruntime`` and ``wheel_only`` on Linux. In ``pyruntime`` mode the archive
+      holds the project's wheel and those of its internal dependencies, the Linux
+      ``uv`` and ``bin/setup_pyruntime.sh``, which ``install.sh`` runs to create
+      ``<install dir>/pyruntime`` with the Python of ``.python-version``. With
+      ``bundle_pyruntime`` the wheels of every dependency are bundled too and the
+      packages install offline. ``wheel_only`` builds the wheel and copies the
+      documentation to ``artifacts/documentation/``.
 
 **Changed**:
     - The build pipeline is split into a shared part and a packager per platform:

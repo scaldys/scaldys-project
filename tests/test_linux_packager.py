@@ -298,3 +298,88 @@ def test_build_install_and_run_a_frozen_sample(tmp_path):
         [str(prefix / "bin" / "demo"), "ok"], capture_output=True, text=True, check=True
     )
     assert run.stdout.strip() == "frozen ok"
+
+
+# --- pyruntime -------------------------------------------------------------------
+
+FAKE_UV = """#!/bin/sh
+# Records its calls; 'venv' makes the environment, 'pip install' the command.
+echo "$*" >> "$(dirname "$0")/../uv.log"
+case "$1" in
+    venv) for a; do last=$a; done; mkdir -p "$last/bin" ;;
+    pip)
+        bin=$(dirname "$5")
+        printf '#!/bin/sh\necho "pyruntime $*"\n' > "$bin/demo"
+        chmod 755 "$bin/demo" ;;
+esac
+"""
+
+
+def make_pyruntime_app(root: Path, bundle: bool = False) -> Path:
+    app = make_app(
+        root,
+        linux='[linux]\ndeployment_mode = "pyruntime"\n'
+        + ("bundle_pyruntime = true\n" if bundle else ""),
+    )
+    _write(app / "dist" / "demo_app-1.2.0-py3-none-any.whl", "wheel")
+    _write(app / "dist" / "demo_app-1.2.0-cp313-cp313-win_amd64.whl", "windows wheel")
+    _write(app / "build" / "internal_wheels" / "demo_lib-1.0.0-py3-none-any.whl", "lib")
+    return app
+
+
+def test_pyruntime_stages_the_wheels_and_the_setup_script(tmp_path):
+    env = LinuxBuildEnvironment(make_pyruntime_app(tmp_path / "demo-app"), arch="x86_64")
+    root = LinuxPackager(env).stage()
+    assert sorted(p.name for p in (root / "wheels").iterdir()) == [
+        "demo_app-1.2.0-py3-none-any.whl",
+        "demo_lib-1.0.0-py3-none-any.whl",
+    ]
+    setup = (root / "bin" / "setup_pyruntime.sh").read_text()
+    assert "OFFLINE='0'" in setup and "NAME='demo-app'" in setup
+    assert (root / ".python-version").read_text().strip() == "3.13"
+    assert not (root / "bin" / "demo").exists()
+    assert "MODE='pyruntime'" in (root / "install.sh").read_text()
+
+
+def test_pyruntime_needs_the_project_wheel(tmp_path):
+    app = make_pyruntime_app(tmp_path / "demo-app")
+    (app / "dist" / "demo_app-1.2.0-py3-none-any.whl").unlink()
+    with pytest.raises(RuntimeError, match="No Linux or pure wheel"):
+        LinuxPackager(LinuxBuildEnvironment(app, arch="x86_64")).stage()
+
+
+def test_bundle_pyruntime_downloads_the_dependencies(tmp_path, monkeypatch):
+    env = LinuxBuildEnvironment(make_pyruntime_app(tmp_path / "a", bundle=True), arch="x86_64")
+    calls: list[list[str]] = []
+    monkeypatch.setattr(env, "run_command", lambda cmd, *a, **k: calls.append(cmd) or ("", ""))
+    monkeypatch.setattr("scaldys_project.platforms.linux.shutil.which", lambda name: "uv")
+    root = LinuxPackager(env).stage()
+    assert "OFFLINE='1'" in (root / "bin" / "setup_pyruntime.sh").read_text()
+    (cmd,) = calls
+    assert cmd[:6] == ["uv", "tool", "run", "--python", "3.13", "pip"]
+    assert "download" in cmd and "demo-app==1.2.0" in cmd
+    assert cmd[cmd.index("--dest") + 1] == str(root / "wheels")
+
+
+@pytest.mark.skipif(SH is None, reason="needs sh")
+@pytest.mark.parametrize("bundle", [False, True])
+def test_install_creates_the_pyruntime(tmp_path, monkeypatch, bundle):
+    env = LinuxBuildEnvironment(make_pyruntime_app(tmp_path / "a", bundle=bundle), arch="x86_64")
+    monkeypatch.setattr(LinuxPackager, "_download_dependencies", lambda self, wheels: None)
+    packager = LinuxPackager(env)
+    root = packager.stage()
+    _write(root / "bin" / "uv", FAKE_UV)
+    out = tmp_path / "unpacked"
+    with tarfile.open(packager.archive(root)) as tar:
+        tar.extractall(out, filter="tar")
+
+    prefix = tmp_path / "prefix"
+    result = _sh(out / "demo-app-1.2.0" / "install.sh", "--prefix", prefix, "--force")
+    assert result.returncode == 0, result.stderr
+    dest = prefix / "share" / "demo-app" / "1.2.0"
+    log = (dest / "uv.log").read_text()
+    assert "venv --quiet --python 3.13" in log
+    assert ("--offline --no-index" in log) is bundle
+    # The path as the shell spells it (Git Bash on Windows writes /tmp/...).
+    assert "/prefix/share/demo-app/1.2.0/wheels demo-app==1.2.0" in log
+    assert _sh(prefix / "bin" / "demo", "x").stdout.strip() == "pyruntime x"
