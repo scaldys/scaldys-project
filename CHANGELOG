@@ -11,6 +11,15 @@
 [Unreleased]
 ------------
 
+**Added**:
+    - ``scaldys-project.toml`` has two new sections. ``[app]`` holds the
+      platform-neutral defaults (``deployment_mode``, ``bundle_pyruntime``,
+      ``exe_name``); a key of ``[windows]`` or ``[linux]`` wins over it.
+      ``[linux]`` has ``script_dir`` (``packaging/linux``), ``deployment_mode``,
+      ``bundle_pyruntime``, ``exe_name``, ``archive`` (``tar.gz``),
+      ``architectures`` (``x86_64``, ``aarch64``) and ``manylinux`` (``2_28``).
+      A configuration with only ``[windows]`` gives the same settings as before.
+
 **Changed**:
     - The build pipeline is split into a shared part and a packager per platform:
       ``scaldys_project.common.build`` (``BuildEnvironment``, ``Compiler``: staging,

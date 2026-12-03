@@ -131,3 +131,84 @@ def test_load_config_rejects_invalid_exe_name(value):
         (Path(tmpdir) / "scaldys-project.toml").write_text(f"[windows]\nexe_name = {value}\n")
         with pytest.raises(RuntimeError, match="exe_name"):
             load_config(Path(tmpdir))
+
+
+# --- [app] and [linux] ---------------------------------------------------------
+
+
+def _write(tmp_path, text):
+    (tmp_path / "scaldys-project.toml").write_text(text, encoding="utf-8")
+    return load_config(tmp_path)
+
+
+def test_a_windows_only_configuration_is_unchanged(tmp_path):
+    cfg = _write(
+        tmp_path,
+        '[windows]\nscript_dir = "pkg/win"\ndeployment_mode = "pyinstaller"\nexe_name = "trill"\n',
+    )
+    assert (cfg.windows.script_dir, cfg.windows.deployment_mode, cfg.windows.exe_name) == (
+        "pkg/win",
+        "pyinstaller",
+        "trill",
+    )
+    assert cfg.windows.bundle_pyruntime is False
+    # [linux] has its defaults: nothing of [windows] leaks into it.
+    assert cfg.linux.deployment_mode == "wheel_only"
+    assert cfg.linux.exe_name is None
+
+
+def test_app_is_the_fallback_of_every_platform(tmp_path):
+    cfg = _write(
+        tmp_path,
+        '[app]\ndeployment_mode = "pyinstaller"\nexe_name = "trill"\n'
+        '[windows]\ndeployment_mode = "pyruntime"\n',
+    )
+    assert cfg.windows.deployment_mode == "pyruntime"  # the platform section wins
+    assert cfg.windows.exe_name == "trill"
+    assert cfg.linux.deployment_mode == "pyinstaller"
+    assert cfg.linux.exe_name == "trill"
+    assert cfg.platform("linux") is cfg.linux
+
+
+def test_linux_defaults(tmp_path):
+    cfg = load_config(tmp_path)
+    assert cfg.linux.script_dir == "packaging/linux"
+    assert cfg.linux.archive == "tar.gz"
+    assert cfg.linux.architectures == ["x86_64", "aarch64"]
+    assert cfg.linux.manylinux == "2_28"
+
+
+def test_linux_reads_its_section(tmp_path):
+    cfg = _write(
+        tmp_path,
+        '[linux]\nscript_dir = "pkg/linux"\narchitectures = ["x86_64"]\nmanylinux = "2_34"\n',
+    )
+    assert (cfg.linux.script_dir, cfg.linux.architectures, cfg.linux.manylinux) == (
+        "pkg/linux",
+        ["x86_64"],
+        "2_34",
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '[app]\ndeployment_mode = "frozen"\n',
+        '[linux]\ndeployment_mode = "frozen"\n',
+        '[app]\nexe_name = "bin/trill"\n',
+        '[linux]\narchive = "zip"\n',
+        '[linux]\narchitectures = ["armv7l"]\n',
+        "[linux]\narchitectures = []\n",
+        '[linux]\nmanylinux = "2.28"\n',
+    ],
+)
+def test_invalid_app_or_linux_settings_are_rejected(tmp_path, text):
+    with pytest.raises(RuntimeError, match=r"\[(app|linux)\]"):
+        _write(tmp_path, text)
+
+
+def test_unknown_platform():
+    from scaldys_project.common.config import BuildConfig
+
+    with pytest.raises(ValueError, match="macos"):
+        BuildConfig().platform("macos")

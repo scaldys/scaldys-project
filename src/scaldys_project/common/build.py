@@ -22,6 +22,7 @@ from typing import Any
 from packaging.version import InvalidVersion, Version
 
 from scaldys_project.common.base import BaseBuildEnvironment
+from scaldys_project.common.config import LinuxConfig, WindowsConfig
 from scaldys_project.common.utils import (
     safe_copy,
     safe_copytree,
@@ -121,6 +122,9 @@ class BuildEnvironment(BaseBuildEnvironment):
     packaging files and its compliance checks.
     """
 
+    #: The platform whose section of ``scaldys-project.toml`` applies.
+    platform_name: str = "windows"
+
     def __init__(self, project_path: Path, verbose: bool = False) -> None:
         """
         Initialize the build environment.
@@ -133,6 +137,8 @@ class BuildEnvironment(BaseBuildEnvironment):
             If True, enables verbose output.
         """
         super().__init__(project_path, verbose)
+        # The platform's exe_name ([windows] or [linux], else [app]).
+        self.exe_name = self.platform_config.exe_name or self.project_name
 
         # PyInstaller: the script of the environment (Scripts\pyinstaller.exe on
         # Windows, bin/pyinstaller elsewhere), or the one on PATH.
@@ -149,9 +155,14 @@ class BuildEnvironment(BaseBuildEnvironment):
         self.internal_wheels_dir_path = self.build_dir_path.joinpath("internal_wheels")
 
     @property
+    def platform_config(self) -> WindowsConfig | LinuxConfig:
+        """The settings of the target platform, ``[app]`` already applied."""
+        return self.config.platform(self.platform_name)
+
+    @property
     def deployment_mode(self) -> str:
         """The deployment mode of the target platform (``pyinstaller``, ``pyruntime``, ``wheel_only``)."""
-        return self.config.windows.deployment_mode
+        return self.platform_config.deployment_mode
 
     @property
     def icon_file_path(self) -> Path | None:
