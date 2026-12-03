@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from scaldys_project.common.base import BaseBuilder
-from scaldys_project.common.build import _BUILT_WHEELS, BuildEnvironment, Compiler
+from scaldys_project.common.build import BuildEnvironment, Compiler, build_internal_deps
 from scaldys_project.common.docs import DocEngine, DocumentationBuilder, _detect_engine
 from scaldys_project.common.utils import (
     safe_copy,
@@ -757,30 +757,9 @@ class WindowsBuilder(BaseBuilder):
         list of Path
             The collected wheels in ``build/internal_wheels/``.
         """
-        closure = self.env.internal_closure()
-        if not closure:
-            return []
-
-        logger.info("[bold]Building internal workspace dependencies...[/bold]")
-        dest_dir = self.env.internal_wheels_dir_path
-        safe_empty_dir(dest_dir)
-        collected: list[Path] = []
-        for member in closure:
-            wheel = _BUILT_WHEELS.get(member.path)
-            if wheel is not None and wheel.exists():
-                logger.info(f"  [green]\u25ba[/green] {member.name}: reusing '{wheel.name}'")
-            else:
-                logger.info(f"  [green]\u25ba[/green] {member.name}: building wheel")
-                dep = WindowsBuilder(member.path, verbose=self.env.verbose)
-                dep.clean()
-                dep.compiler.run_cython()
-                wheel = dep.compiler._build_wheel()
-                _BUILT_WHEELS[member.path] = wheel
-            target = dest_dir / wheel.name
-            safe_copy(wheel, target)
-            collected.append(target)
-        logger.info(f"  [green]\u2713[/green] Internal wheels collected in '{dest_dir}'")
-        return collected
+        return build_internal_deps(
+            self.env, lambda path: WindowsBuilder(path, verbose=self.env.verbose)
+        )
 
     def build_exe(self) -> None:
         """

@@ -19,6 +19,15 @@
       ``bundle_pyruntime``, ``exe_name``, ``archive`` (``tar.gz``),
       ``architectures`` (``x86_64``, ``aarch64``) and ``manylinux`` (``2_28``).
       A configuration with only ``[windows]`` gives the same settings as before.
+    - The Linux packager (``scaldys_project.platforms.linux``: ``LinuxBuilder``,
+      ``LinuxBuildEnvironment``, ``LinuxPackager``). In ``pyinstaller`` mode it
+      archives the frozen application as ``<name>-<version>-linux-<arch>.tar.gz``
+      in ``artifacts/linux-<arch>/``, with its documentation, examples, the
+      project's licences and those of the bundled libraries, ``install.sh``
+      (``--user``, ``--system``, ``--prefix``; architecture and glibc checks;
+      versions side by side) and ``uninstall.sh``. A project may replace a script
+      in ``[linux] script_dir``. Cleaning for Linux leaves the other platforms'
+      artifacts and wheels alone.
 
 **Changed**:
     - The build pipeline is split into a shared part and a packager per platform:

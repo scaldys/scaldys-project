@@ -15,7 +15,7 @@ import re
 import shutil
 import sys
 import tomllib
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -535,6 +535,20 @@ class Compiler:
         logger.info(f"  [green]\u2713[/green] Wheel written to '{wheels_dir}'")
         return self._find_wheel(wheels_dir)
 
+    def license_files(self) -> list[Path]:
+        """
+        Return the project's licence files, as its ``pyproject.toml`` names them.
+
+        Returns
+        -------
+        list of Path
+            The files of ``[project] license-files`` (globs) and of a legacy
+            ``license = {file = ...}``, inside the project, without duplicates.
+        """
+        with open(self.env.project_path / "pyproject.toml", "rb") as f:
+            project = tomllib.load(f).get("project", {})
+        return self._license_files(project)
+
     def _license_files(self, project: dict[str, Any]) -> list[Path]:
         """Return the files that ``[project] license-files`` (or ``license.file``) names."""
         root = self.env.project_path
@@ -578,3 +592,93 @@ class Compiler:
         wheel = self._build_wheel()
         # An app built later in this run reuses this wheel instead of rebuilding it.
         _BUILT_WHEELS[self.env.project_path] = wheel
+
+
+def copy_public_docs(env: BuildEnvironment, dest_root: Path) -> list[Path]:
+    """
+    Copy the built HTML of the ``public_doc_dirs`` to ``dest_root/<dir>``.
+
+    The Sphinx files a reader does not need (``_sources``, ``objects.inv``,
+    ``.buildinfo``) are left out. A ``public_doc_dir`` that is not built is skipped
+    with a warning.
+
+    Parameters
+    ----------
+    env : BuildEnvironment
+        The build environment (its ``build/<dir>/html``).
+    dest_root : Path
+        The directory that receives one subdirectory per public doc dir.
+
+    Returns
+    -------
+    list of Path
+        The directories written.
+    """
+    written: list[Path] = []
+    for dir_name in env.config.docs.public_doc_dirs:
+        help_src = env.build_dir_path.joinpath(dir_name, "html")
+        if not help_src.is_dir():
+            logger.warning(
+                f"Built HTML for public_doc_dir '{dir_name}' not found at '{help_src}'. Skipping."
+            )
+            continue
+        dest = dest_root / dir_name
+        safe_empty_dir(dest)
+        safe_copytree(help_src, dest, dirs_exist_ok=True)
+        for name in ("_sources", "objects.inv", ".buildinfo"):
+            p = dest / name
+            if p.is_dir():
+                safe_rmtree(p)
+            elif p.exists():
+                safe_unlink(p)
+        written.append(dest)
+    return written
+
+
+def build_internal_deps(env: BuildEnvironment, builder_for: Callable[[Path], Any]) -> list[Path]:
+    """
+    Build the wheels of a project's internal workspace dependencies.
+
+    For every member in the project's internal closure (libraries first), runs
+    that member's own ``clean``, Cython staging and wheel build, so its own
+    ``compiled_modules`` apply, then copies the wheel into the project's
+    ``build/internal_wheels/``. Each member is built at most once per process.
+    Its ``build/compiled/`` tree is what PyInstaller bundles via ``--paths``.
+
+    Parameters
+    ----------
+    env : BuildEnvironment
+        The environment of the application.
+    builder_for : callable
+        Returns the builder of a member's path (of the same platform): an object
+        with ``clean()`` and a ``compiler`` (``Compiler``).
+
+    Returns
+    -------
+    list of Path
+        The collected wheels in ``build/internal_wheels/``.
+    """
+    closure = env.internal_closure()
+    if not closure:
+        return []
+
+    logger.info("[bold]Building internal workspace dependencies...[/bold]")
+    dest_dir = env.internal_wheels_dir_path
+    safe_empty_dir(dest_dir)
+    collected: list[Path] = []
+    for member in closure:
+        wheel = _BUILT_WHEELS.get(member.path)
+        if wheel is not None and wheel.exists():
+            logger.info(f"  [green]\u25ba[/green] {member.name}: reusing '{wheel.name}'")
+        else:
+            logger.info(f"  [green]\u25ba[/green] {member.name}: building wheel")
+            dep = builder_for(member.path)
+            dep.clean()
+            dep.compiler.run_cython()
+            wheel = dep.compiler._build_wheel()
+            _BUILT_WHEELS[member.path] = wheel
+        target = dest_dir / wheel.name
+        safe_copy(wheel, target)
+        collected.append(target)
+    logger.info(f"  [green]\u2713[/green] Internal wheels collected in '{dest_dir}'")
+    return collected
