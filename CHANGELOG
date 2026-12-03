@@ -8,8 +8,8 @@
     Docs       for any documentation changes
 
 
-[Unreleased]
-------------
+[0.38.0] - 2026-12-03
+---------------------
 
 **Added**:
     - ``scaldys-project.toml`` has two new sections. ``[app]`` holds the
@@ -72,6 +72,11 @@
       suffixes of the platform (``.pyd``, ``.so``), the wheel packages both, object
       files (``.o``) are not staged, and PyInstaller is the ``pyinstaller`` script
       of the environment on every platform.
+
+**Fixed**:
+    - The documentation of ``[windows] deployment_mode``: its default is
+      ``"wheel_only"`` (the defaults summary said ``"pyinstaller"``, and the
+      annotated reference described ``pyinstaller`` under ``"wheel_only"``).
 
 
 [0.37.0] - 2026-11-24

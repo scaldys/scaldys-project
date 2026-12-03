@@ -1,7 +1,7 @@
 # scaldys-project
 
-`scaldys-project` automates the complete Windows distribution pipeline for
-Python projects. A single command takes your source code through Sphinx
+`scaldys-project` automates the complete Windows and Linux distribution
+pipeline for Python projects. A single command takes your source code through Sphinx
 documentation, optional Cython compilation, and — depending on the chosen
 deployment mode — one of three distribution strategies:
 
@@ -10,6 +10,10 @@ deployment mode — one of three distribution strategies:
 - **pyinstaller** — PyInstaller exe + Inno Setup installer
 - **pyruntime** — binary wheel + Inno Setup installer with a managed Python
   runtime (for apps that coexist with Quarto/Jupyter)
+
+On Linux (x86_64 and aarch64, natively or in a manylinux container from
+Windows), `scaldys-project build linux` produces a `.tar.gz` with an
+`install.sh` in the same modes.
 
 If you are starting a new project, use `scaldys-project init` to scaffold one
 from [scaldys-template](https://github.com/scaldys/scaldys-template) in a single

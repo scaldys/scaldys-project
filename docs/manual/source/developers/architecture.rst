@@ -24,7 +24,8 @@ The module layout mirrors this split:
     │   ├── utils.py            # shared Console, find_project_root(), workspace target
     │   │                       #   resolution (resolve_targets, run_for_targets)
     │   └── commands/
-    │       ├── cmd_build.py    # build subcommands (all, docs, windows, clean)
+    │       ├── cmd_build.py    # build subcommands (all, docs, windows, linux, platforms)
+    │       ├── cmd_clean.py    # clean subcommands (all, docs, windows, linux)
     │       ├── cmd_check.py    # check command
     │       ├── cmd_ci.py       # ci subcommands (all, lint, format, typecheck, markdown, doclint)
     │       ├── cmd_format.py   # format subcommands (all, python, markdown)
@@ -33,42 +34,67 @@ The module layout mirrors this split:
     │       └── cmd_test.py     # test command
     ├── common/
     │   ├── base.py             # BaseBuildEnvironment, BaseBuilder
+    │   ├── build.py            # the shared pipeline: BuildEnvironment, Compiler,
+    │   │                       #   copy_public_docs, build_internal_deps
     │   ├── compile_runner.py   # Cython/setuptools build script (run as subprocess)
     │   ├── config.py           # scaldys-project.toml loading and dataclasses
     │   ├── docs.py             # DocumentationBuilder (Sphinx)
     │   ├── utils.py            # Retry-safe file operations
     │   └── workspace.py        # uv workspace discovery: Workspace, Member
+    ├── platforms/
+    │   ├── __init__.py         # host_platform(), the Packager protocol
+    │   ├── windows.py          # WindowsBuildEnvironment, WindowsPackager, WindowsBuilder
+    │   ├── linux.py            # LinuxBuildEnvironment, LinuxPackager, LinuxBuilder
+    │   ├── container.py        # Linux builds in a manylinux container (Docker)
+    │   └── templates/linux/    # install.sh, uninstall.sh, setup_pyruntime.sh
     └── windows/
-        └── builder.py          # WindowsBuildEnvironment, Compiler, Packager, WindowsBuilder
+        └── builder.py          # re-exports the above, for older imports
 
 The Three-Class Composition Pattern
 -------------------------------------
 
-For the Windows platform the composition looks like this:
+The composition is the same on every platform; for Windows:
 
 .. code-block:: text
 
     WindowsBuilder
     ├── env: WindowsBuildEnvironment   (paths, tool discovery, pre-flight)
     ├── doc_builder: DocumentationBuilder   (Sphinx)
-    ├── compiler: Compiler                  (Cython → .pyd, then PyInstaller)
-    └── packager: Packager                  (examples, helpers, Inno Setup)
+    ├── compiler: Compiler                  (Cython → .pyd/.so, wheel, PyInstaller)
+    └── packager: WindowsPackager           (examples, helpers, Inno Setup)
 
-**WindowsBuildEnvironment** (``windows/builder.py``)
-    Extends ``BaseBuildEnvironment``.  Adds Windows-specific tool discovery
-    (``pyinstaller_exe_path``, ``innosetup_exe_path``), Windows-specific
-    directory constants (``script_dir_path``, ``dist_exe_dir_path``, …), and
-    a ``pre_flight_checks()`` override that validates PyInstaller and Inno
-    Setup are present before any work starts.
+and for Linux ``LinuxBuilder`` with a ``LinuxBuildEnvironment``, the same
+``Compiler`` and a ``LinuxPackager`` (the ``.tar.gz`` with ``install.sh``).
 
-**Compiler** (``windows/builder.py``)
+**BuildEnvironment** (``common/build.py``)
+    Extends ``BaseBuildEnvironment`` with what every platform shares: the
+    staging and wheel paths, ``pyinstaller_exe_path`` (the ``pyinstaller``
+    script of the environment), the internal workspace dependencies, and the
+    hooks a platform overrides: ``platform_name`` (its configuration
+    section, giving ``platform_config``, ``deployment_mode`` and
+    ``exe_name`` with the ``[app]`` fallback), ``icon_file_path`` and
+    ``repair_wheel()``.
+
+**WindowsBuildEnvironment** (``platforms/windows.py``)
+    Adds Inno Setup discovery (``innosetup_exe_path``), the Windows packaging
+    paths (``script_dir_path``, ``dist_setup_dir_path``, the ``.ico``) and
+    the Windows pre-flight and compliance checks.
+
+**LinuxBuildEnvironment** (``platforms/linux.py``)
+    Adds the target architecture and glibc baseline, the paths under
+    ``artifacts/linux-<arch>/``, the script templates, the Linux checks and
+    ``repair_wheel()`` with ``auditwheel``.
+
+**Compiler** (``common/build.py``)
     Owns the Cython + PyInstaller sub-pipeline.  ``run_cython()`` stages
-    source files, compiles declared modules to ``.pyd``, and excludes their
-    ``.py`` originals from the staging area.  ``run_pyinstaller()`` then
-    bundles the staged tree into a standalone executable.  ``_build_wheel()``
-    builds the wheel from the staged tree and returns its path.
+    source files, compiles declared modules (MSVC on Windows, the default
+    compiler elsewhere), and excludes the ``.py`` originals of the compiled
+    modules, found by the platform's extension suffixes.  ``run_pyinstaller()``
+    then bundles the staged tree into a standalone executable.
+    ``_build_wheel()`` builds the wheel from the staged tree, passes it to
+    ``env.repair_wheel()`` and returns its path.
 
-**Packager** (``windows/builder.py``)
+**WindowsPackager** (``platforms/windows.py``; ``Packager`` is its former name)
     Owns the distribution-layout step and installer creation.
     ``prepare_examples()`` and ``prepare_windows_files()`` assemble the final
     directory tree; ``run_innosetup()`` invokes ``ISCC.exe`` to produce the
@@ -78,7 +104,11 @@ For the Windows platform the composition looks like this:
     Shared across platforms.  Builds all documentation units found under
     ``docs/`` using ``sphinx-build``.
 
-**WindowsBuilder** (``windows/builder.py``)
+**LinuxPackager** (``platforms/linux.py``)
+    ``stage()`` lays out the archive's directory in ``build/linux/``, rendering
+    the scripts; ``archive()`` writes the ``.tar.gz`` with Unix permissions.
+
+**WindowsBuilder** (``platforms/windows.py``; ``LinuxBuilder`` likewise)
     Thin orchestrator.  Its ``main()`` method defines an ordered ``steps``
     list and drives the Rich progress bar.  Each step is a ``(label, callable)``
     pair.  Individual step methods (``build_docs``, ``build_internal_deps``,
@@ -253,10 +283,11 @@ target when there is more than one, and always ends with a summary table
 
 On the build side, ``BaseBuildEnvironment`` exposes ``workspace``,
 ``workspace_root_path`` and ``workspace_member``;
-``WindowsBuildEnvironment`` adds ``internal_closure()``,
+``BuildEnvironment`` adds ``internal_closure()``,
 ``_check_internal_constraints()`` (used by ``check_compliance()``) and
-``internal_wheels_dir_path``.  ``WindowsBuilder.build_internal_deps()``
-creates a ``WindowsBuilder`` per closure member, runs its ``clean``,
+``internal_wheels_dir_path``.  ``build_internal_deps()`` (``common/build.py``,
+called by ``WindowsBuilder`` and ``LinuxBuilder``) creates a builder of the
+same platform per closure member, runs its ``clean``,
 ``run_cython`` and ``_build_wheel``, and copies the wheel to
 ``build/internal_wheels/``.  The module-level ``_BUILT_WHEELS`` cache
 (cleared with ``reset_built_wheels()``) makes each member build once per

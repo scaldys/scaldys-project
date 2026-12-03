@@ -20,6 +20,8 @@ Requirements
 - Python 3.13 or newer
 - `uv <https://docs.astral.sh/uv/>`_ (recommended) or ``pip``
 - Windows (for the ``build windows`` commands; the tool itself installs on any platform)
+- Linux, or `Docker <https://www.docker.com/>`_ on Windows and macOS, for the
+  ``build linux`` commands (see :ref:`linux_builds`)
 
 Installing as a development dependency
 ---------------------------------------

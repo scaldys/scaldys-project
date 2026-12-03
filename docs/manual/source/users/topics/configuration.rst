@@ -114,6 +114,37 @@ Controls which documentation units are distributed to end users.
 See :ref:`documentation_building` for a full explanation of how the doc
 build works.
 
+``[app]``
+---------
+
+Platform-neutral defaults of the application settings. A key of ``[windows]``
+or ``[linux]`` wins over the same key of ``[app]``; a project with only
+``[windows]`` is configured exactly as before ``[app]`` existed.
+
+.. code-block:: toml
+
+    [app]
+    deployment_mode = "pyinstaller"
+    exe_name = "myapp"
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 25 50
+
+   * - Key
+     - Default
+     - Description
+   * - ``deployment_mode``
+     - not set
+     - ``"pyinstaller"``, ``"pyruntime"`` or ``"wheel_only"``, for every
+       platform that does not set its own (see ``[windows]`` below).
+   * - ``bundle_pyruntime``
+     - not set
+     - The default of ``bundle_pyruntime`` of every platform.
+   * - ``exe_name``
+     - not set
+     - The default name of the command on every platform.
+
 ``[windows]``
 -------------
 
@@ -189,6 +220,56 @@ distribution options.
 See :ref:`windows_installer` for details on what each packaging file should
 contain.
 
+``[linux]``
+-----------
+
+Controls the Linux archive (see :ref:`linux_builds`).
+
+.. code-block:: toml
+
+    [linux]
+    script_dir = "packaging/linux"
+    deployment_mode = "pyinstaller"
+    architectures = ["x86_64", "aarch64"]
+    manylinux = "2_28"
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 25 50
+
+   * - Key
+     - Default
+     - Description
+   * - ``script_dir``
+     - ``"packaging/linux"``
+     - Directory relative to the project root with the project's own
+       ``install.sh``, ``uninstall.sh`` or ``setup_pyruntime.sh``, which
+       replace the templates of scaldys-project. Optional.
+   * - ``deployment_mode``
+     - ``[app]``, else ``"wheel_only"``
+     - As for Windows: ``"pyinstaller"`` archives the frozen executable,
+       ``"pyruntime"`` archives the wheels and ``install.sh`` creates the
+       environment, ``"wheel_only"`` builds the wheel only.
+   * - ``bundle_pyruntime``
+     - ``[app]``, else ``false``
+     - In ``pyruntime`` mode, bundle the wheels of every dependency: the
+       packages install offline.
+   * - ``exe_name``
+     - ``[app]``, else ``[project] name``
+     - The name of the command (the executable, or the console script of
+       ``pyruntime`` mode).
+   * - ``archive``
+     - ``"tar.gz"``
+     - The archive format. Only ``"tar.gz"`` for now.
+   * - ``architectures``
+     - ``["x86_64", "aarch64"]``
+     - The architectures ``build platforms`` builds and ``check`` accepts.
+   * - ``manylinux``
+     - ``"2_28"``
+     - The glibc baseline: the image ``quay.io/pypa/manylinux_2_28_<arch>`` of
+       container builds, and the tag of compiled wheels
+       (``manylinux_2_28_<arch>``).
+
 ``[format]``
 ------------
 
@@ -239,9 +320,15 @@ Complete example
     ]
     source_root = "src"
 
+    [app]
+    deployment_mode = "pyinstaller"
+    exe_name = "myapp"
+
     [windows]
     script_dir = "packaging/windows"
-    deployment_mode = "pyinstaller"
+
+    [linux]
+    architectures = ["x86_64", "aarch64"]
 
     [docs]
     public_doc_dirs = ["manual"]
@@ -273,12 +360,28 @@ defaults apply:
      - ``"src"``
    * - ``windows.script_dir``
      - ``"packaging/windows"``
+   * - ``app.*``
+     - not set (each platform's own default applies)
    * - ``windows.deployment_mode``
-     - ``"pyinstaller"``
+     - ``"wheel_only"``
    * - ``windows.bundle_pyruntime``
      - ``false`` (online installer; only applies in ``pyruntime`` mode)
    * - ``windows.exe_name``
      - ``None`` (the ``[project] name`` from ``pyproject.toml``)
+   * - ``linux.script_dir``
+     - ``"packaging/linux"``
+   * - ``linux.deployment_mode``
+     - ``"wheel_only"``
+   * - ``linux.bundle_pyruntime``
+     - ``false``
+   * - ``linux.exe_name``
+     - ``None`` (the ``[project] name``)
+   * - ``linux.archive``
+     - ``"tar.gz"``
+   * - ``linux.architectures``
+     - ``["x86_64", "aarch64"]``
+   * - ``linux.manylinux``
+     - ``"2_28"``
    * - ``docs.public_doc_dirs``
      - ``[]`` (no documentation distributed)
    * - ``format.markdown_targets``

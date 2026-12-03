@@ -119,6 +119,20 @@ section, key by key, and ``[format]`` is read from the root file only.  See
 
 
     # ══════════════════════════════════════════════════════════════════════════
+    # [app] — platform-neutral defaults
+    # ══════════════════════════════════════════════════════════════════════════
+    #
+    # deployment_mode, bundle_pyruntime and exe_name for every platform.  A key
+    # of [windows] or [linux] wins over the same key here; a project with only
+    # [windows] behaves exactly as before [app] existed.
+
+    [app]
+    # deployment_mode = "pyinstaller"
+    # bundle_pyruntime = false
+    # exe_name = "myapp"
+
+
+    # ══════════════════════════════════════════════════════════════════════════
     # [windows] — Windows packaging settings
     # ══════════════════════════════════════════════════════════════════════════
     #
@@ -156,7 +170,7 @@ section, key by key, and ``[format]`` is read from the root file only.  See
     # Controls how the application is packaged for Windows users.
     # Three values are supported:
     #
-    # "wheel_only" (default)
+    # "pyinstaller"
     #   PyInstaller bundles the application into a self-contained executable
     #   directory (dist/portable/bin/).  Inno Setup wraps it into a setup .exe.
     #   No Python installation is required on the end-user's machine.
@@ -169,7 +183,7 @@ section, key by key, and ``[format]`` is read from the root file only.  See
     #   or Jupyter that require a real Python interpreter.
     #   Requires .python-version at the project root.
     #
-    # "wheel_only"
+    # "wheel_only" (default)
     #   Builds only a binary distribution wheel.  No Windows installer is
     #   created.  Use this for packages distributed via pip or uv rather than a
     #   setup .exe.  The .iss script and launcher files are not required.
@@ -213,6 +227,38 @@ section, key by key, and ``[format]`` is read from the root file only.  See
     #
     # Default: the [project] name from pyproject.toml
     # exe_name = "myapp-py"
+
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # [linux] — Linux packaging settings
+    # ══════════════════════════════════════════════════════════════════════════
+    #
+    # Consumed by `build linux`, `build platforms` and `build all` on Linux.
+    # The archive is artifacts/linux-<arch>/<name>-<version>-linux-<arch>.tar.gz
+    # with install.sh and uninstall.sh.  deployment_mode, bundle_pyruntime and
+    # exe_name work as in [windows] and fall back to [app].
+
+    [linux]
+
+    # script_dir — the project's own install.sh, uninstall.sh or
+    # setup_pyruntime.sh, which replace the templates of scaldys-project.
+    # Placeholders @NAME@, @VERSION@, @EXE@, @ARCH@, @GLIBC@, @MODE@ and
+    # @OFFLINE@ are replaced in them too.  The directory is optional.
+    # Default: "packaging/linux"
+    script_dir = "packaging/linux"
+
+    # archive — the archive format.  Default (and only value): "tar.gz"
+    archive = "tar.gz"
+
+    # architectures — built by `build platforms`, accepted by `check`.
+    # Default: ["x86_64", "aarch64"]
+    architectures = ["x86_64", "aarch64"]
+
+    # manylinux — the glibc baseline: the container image
+    # quay.io/pypa/manylinux_<baseline>_<arch>, the oldest glibc install.sh
+    # accepts, and the tag of compiled wheels.
+    # Default: "2_28"
+    manylinux = "2_28"
 
 
     # ══════════════════════════════════════════════════════════════════════════

@@ -150,6 +150,25 @@ being run.
    dependency's current version does not meet is an error, and a missing
    constraint is a warning.  See :ref:`uv_workspaces`.
 
+Linux compliance
+----------------
+
+A project that packages for Linux (``deployment_mode`` other than
+``wheel_only`` in ``[linux]`` or ``[app]``) is checked for Linux too, by
+``check`` and before ``build linux``:
+
+- the source root, the package and, for an application, its ``__main__.py``;
+- ``.python-version`` and ``tests/``;
+- the architecture built is in ``[linux] architectures``;
+- every ``.sh`` file in ``[linux] script_dir`` is one a project may replace
+  (``install.sh``, ``uninstall.sh``, ``setup_pyruntime.sh``);
+- the version constraints on internal dependencies, and no ``match``/``case``
+  in Cython modules, as for Windows.
+
+A project without licence files (``[project] license-files``) gets a warning:
+its archive would carry only the licences of the bundled libraries.  See
+:ref:`linux_builds`.
+
 .. note::
 
    Compliance checking validates *project structure* only.  It does not

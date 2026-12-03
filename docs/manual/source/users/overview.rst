@@ -45,6 +45,10 @@ The end result is an ``artifacts/installer/`` folder containing a single
 ``setup.exe`` that you can ship directly to users, and a ``dist/``
 folder with the distribution wheel.
 
+The same project builds for **Linux** x86_64 and aarch64 too: ``build linux``
+produces a ``.tar.gz`` with an ``install.sh``, natively on Linux or in a
+manylinux container from Windows (:ref:`linux_builds`).
+
 The build pipeline at a glance
 ==============================
 

@@ -5,7 +5,9 @@ Cython Compilation
 ******************
 
 ``scaldys-project`` can optionally compile selected Python modules to native
-Windows extension modules (``.pyd`` files) using Cython and the MSVC compiler.
+extension modules using Cython: ``.pyd`` files built with MSVC on Windows,
+``.so`` files built with gcc on Linux (see :ref:`linux_builds`; the wheel is then
+repaired by ``auditwheel``).  The examples below show Windows.
 This is useful for two purposes:
 
 - **Performance** — tight inner loops or CPU-intensive code can run
@@ -88,7 +90,11 @@ The runner uses ``Cython.Build.cythonize`` with ``setuptools`` to:
 
 1. Generate C source files from the ``.py`` files (e.g. ``engine.c``).
 2. Compile the C sources with MSVC to produce ``.pyd`` files
-   (e.g. ``engine.cpython-313-win_amd64.pyd``).
+   (e.g. ``engine.cpython-313-win_amd64.pyd``); on Linux with the default
+   compiler to produce ``.so`` files
+   (``engine.cpython-313-x86_64-linux-gnu.so``).  The compiled modules are
+   recognised by the extension suffixes of the platform
+   (``importlib.machinery.EXTENSION_SUFFIXES``).
 3. Remove the intermediate ``.c`` files.
 
 Phase 3 — Source clean-up

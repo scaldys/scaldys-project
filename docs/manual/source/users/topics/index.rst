@@ -21,6 +21,7 @@ troubleshoot an issue.
    cython_compilation
    windows_exe
    windows_installer
+   linux_builds
    uv_workspaces
 
 Guide summaries
@@ -64,6 +65,11 @@ Guide summaries
     How Inno Setup is invoked to produce the final ``.exe`` installer,
     including the required packaging files and a minimal ``.iss`` script
     template.
+
+:ref:`linux_builds`
+    How to build for Linux x86_64 and aarch64: the ``.tar.gz`` archive and its
+    ``install.sh``, the deployment modes on Linux, manylinux containers from
+    Windows, QEMU, and ``auditwheel``.
 
 :ref:`uv_workspaces`
     How to build the members of a uv workspace — selecting targets with

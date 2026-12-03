@@ -37,10 +37,12 @@ breaking the design:
   root's file automatically; a workspace-wide section must be special-cased
   in ``_merge_config()`` like ``[format]``.
 
-- **Platform code stays in its subdirectory.**  Windows-specific logic lives
-  entirely inside ``windows/builder.py``.  Shared logic (base classes, config,
-  docs, utils) lives in ``common/``.  Adding a new platform means adding a
-  new ``<platform>/`` directory without touching existing code.
+- **Platform code stays in its module.**  The pipeline shared by every
+  platform is ``common/build.py``; Windows-specific logic lives in
+  ``platforms/windows.py``, Linux-specific logic in ``platforms/linux.py`` and
+  ``platforms/container.py``.  ``windows/builder.py`` only re-exports, for
+  older imports.  Adding a platform means adding a module, without touching
+  the others (see *Adding a New Platform*).
 
 - **External tools are validated early.**  ``pre_flight_checks()`` is always
   the first step in the pipeline.  New steps that require external tools must
@@ -76,7 +78,7 @@ Adding a New Build Step to ``WindowsBuilder.main()``
 =====================================================
 
 ``main()`` keeps its pipeline in a plain list of ``(description, callable)``
-pairs (``windows/builder.py``, the ``steps`` variable inside ``main()``):
+pairs (``platforms/windows.py``, the ``steps`` list of ``_distribution_steps()``):
 
 .. code-block:: python
 
@@ -100,62 +102,58 @@ To insert a new step:
    to validate it.
 
 
-Adding a New Platform Builder
-==============================
+Adding a New Platform
+=====================
 
-``scaldys-project`` is designed so that a Linux or macOS builder can be added
-without touching existing Windows code.  You need four things:
+The shared pipeline (``common/build.py``: staging, Cython, the wheel,
+PyInstaller) is the same on every platform; a platform adds an environment, a
+packager and a builder in ``platforms/<platform>.py``.  Linux
+(``platforms/linux.py``) is the worked example; macOS is expected to plug in
+the same way (an ``.app`` from PyInstaller, a ``.dmg`` or ``.pkg``, signing and
+notarisation).
 
-1. **A new** ``BuildEnvironment`` subclass
-   Create ``src/scaldys_project/<platform>/builder.py`` and subclass
-   ``BaseBuildEnvironment``::
+1. **A** ``BuildEnvironment`` **subclass** with ``platform_name`` set to the
+   name of its configuration section.  ``platform_config``,
+   ``deployment_mode`` and ``exe_name`` then come from that section, with
+   ``[app]`` as the fallback::
 
-       from scaldys_project.common.base import BaseBuildEnvironment
+       class MacosBuildEnvironment(BuildEnvironment):
+           platform_name = "macos"
 
-       class LinuxBuildEnvironment(BaseBuildEnvironment):
-           def __init__(self, project_path: Path, verbose: bool = False) -> None:
-               super().__init__(project_path, verbose)
-               # Discover platform-specific tools here
-               self.appimage_tool_path = self._find_tool("appimagetool", ...)
+           def pre_flight_checks(self, **kwargs) -> None: ...   # hdiutil, codesign
+           def check_compliance(self, require_exe: bool = False) -> None: ...
 
-           def pre_flight_checks(self, **kwargs: Any) -> None:
-               # Validate platform-specific tools
-               ...
+   Override ``icon_file_path`` (``.icns``) if PyInstaller needs an icon, and
+   ``repair_wheel()`` if compiled wheels need a fix-up (``delocate`` on macOS,
+   as ``auditwheel`` on Linux).  Point ``dist_exe_dir_path`` at a directory of
+   the platform (``artifacts/macos-<arch>/portable``) so its build does not
+   overwrite another platform's.
 
-2. **A new** ``Builder`` subclass
-   In the same file, subclass ``BaseBuilder``::
+2. **A packager** that turns the output of the pipeline into what the
+   platform installs.  It satisfies the ``platforms.Packager`` protocol: a
+   ``build()`` method.  Platform files that a project may replace are
+   templates in ``platforms/templates/<platform>/`` (package data), rendered
+   with ``@KEY@`` placeholders like the Linux scripts.
 
-       from scaldys_project.common.base import BaseBuilder
+3. **A builder** (``BaseBuilder`` subclass) with ``compiler = Compiler(env)``,
+   the packager, a ``clean_<platform>()`` that leaves other platforms'
+   artifacts alone, ``build_internal_deps()`` delegating to
+   ``common.build.build_internal_deps`` with a builder of the same platform,
+   and ``build_distribution()`` / ``main()`` running a ``steps`` list.
 
-       class LinuxBuilder(BaseBuilder):
-           def __init__(self, project_path: Path, verbose: bool = False) -> None:
-               env = LinuxBuildEnvironment(project_path, verbose)
-               super().__init__(env)
-               self.env: LinuxBuildEnvironment = env  # narrow type
-               self.doc_builder = DocumentationBuilder(self.env)
-               # Add platform-specific step classes as needed
+4. **The configuration**: a ``<Platform>Config`` dataclass in
+   ``common/config.py``, registered on ``BuildConfig`` and in
+   ``BuildConfig.platform()``, read with the ``[app]`` fallback in
+   ``load_config()``.
 
-           def main(self) -> None:
-               steps = [...]  # Same pattern as WindowsBuilder.main()
-               ...
+5. **The commands** in ``cli/commands/cmd_build.py`` (``build <platform>``,
+   ``build all`` for the host, ``build platforms``) and ``cmd_clean.py``;
+   ``host_platform()`` in ``platforms/__init__.py`` already names ``macos``.
 
-3. **Wire up CLI commands** in ``__main__.py``
-   Add a new ``Typer`` sub-app following the existing pattern::
-
-       from scaldys_project.linux.builder import LinuxBuilder
-
-       linux_app = typer.Typer(help="Linux specific build subcommands", no_args_is_help=True)
-       build_app.add_typer(linux_app, name="linux")
-
-       @linux_app.command("all")
-       def linux_all(verbose: bool = ...) -> None:
-           builder = LinuxBuilder(PROJECT_ROOT, verbose=verbose)
-           builder.main()
-
-4. **Add a** ``BuildConfig`` **section if needed**
-   If the new platform requires configuration keys beyond what ``scaldys-project.toml``
-   already provides, extend ``common/config.py`` with a new section dataclass
-   and register it on ``BuildConfig``.
+Tests: the configuration, the layout of the package from a fake PyInstaller
+output (``tests/test_linux_packager.py`` shows how), the command line with the
+builders patched, and a real build marked ``slow`` that runs on the platform
+only.
 
 ---
 

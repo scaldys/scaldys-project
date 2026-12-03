@@ -154,6 +154,8 @@ The rules that are evaluated depend on the ``deployment_mode`` setting in
 the launcher files and ``__main__.py`` are not required.  For a uv
 workspace member the version constraints on its internal dependencies are
 checked as well.
+A project that packages for Linux is checked for Linux too (see
+:ref:`compliance_checking`).
 
 Use this command to verify a freshly cloned project, or to diagnose issues
 after a compliance failure during a build.
@@ -360,8 +362,9 @@ In a uv workspace it lints the root ``docs/`` (if present) and the
 ``build all``
 --------------
 
-Run the complete end-to-end build workflow: documentation and Windows
-distribution.
+Run the complete end-to-end build workflow: documentation and the
+distribution of the **host** platform: Windows on Windows (described below),
+Linux on Linux (as ``build linux --native``, see :ref:`linux_builds`).
 
 .. code-block:: bash
 
@@ -541,6 +544,54 @@ See :ref:`uv_workspaces`.
 
 ----
 
+``build linux``
+---------------
+
+Build the Linux distribution: a ``.tar.gz`` with ``install.sh`` in
+``artifacts/linux-<arch>/``, or the wheel only in ``wheel_only`` mode.  See
+:ref:`linux_builds`.
+
+.. code-block:: bash
+
+    scaldys-project build linux [--arch x86_64|aarch64] [--container | --native] [OPTIONS]
+
+**Options**
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Option
+     - Description
+   * - ``--arch``
+     - ``x86_64`` or ``aarch64``; default: the host's.  Another architecture
+       than the host's needs a container (QEMU emulation).
+   * - ``--container`` / ``--native``
+     - Build in a ``quay.io/pypa/manylinux_<baseline>_<arch>`` container
+       (Docker) or natively.  Default: natively on Linux, in a container
+       elsewhere.
+   * - ``--package``, ``-p`` / ``--all-packages``
+     - Select workspace members, as for the other build commands.
+   * - ``--verbose``, ``-v``
+     - Enable verbose (DEBUG-level) logging.
+
+``build windows`` runs on Windows only and exits with a message elsewhere.
+
+----
+
+``build platforms``
+-------------------
+
+Build every platform the host can build: on Windows the Windows distribution
+and each of ``[linux] architectures`` in containers; on Linux the host's
+architecture natively and the others in containers.
+
+.. code-block:: bash
+
+    scaldys-project build platforms [OPTIONS]
+
+----
+
 ``clean all``
 -------------
 
@@ -645,6 +696,22 @@ outputs under ``build/`` intact.
      - uv workspace only: act on every member, libraries first.
    * - ``--help``
      - Show command help and exit.
+
+----
+
+``clean linux``
+---------------
+
+Remove what a Linux build made: ``build/compiled/``,
+``build/internal_wheels/``, ``build/pyinstaller/``, ``build/linux/``,
+``artifacts/linux-<arch>/``, the Linux wheels in ``dist/`` and generated
+``.c`` files.  The Windows artifacts and wheels are kept.
+
+.. code-block:: bash
+
+    scaldys-project clean linux [--arch x86_64|aarch64] [OPTIONS]
+
+Without ``--arch``, every architecture of ``[linux] architectures``.
 
 ----
 
