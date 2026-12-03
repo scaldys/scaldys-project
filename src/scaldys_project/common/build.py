@@ -164,6 +164,25 @@ class BuildEnvironment(BaseBuildEnvironment):
         """The deployment mode of the target platform (``pyinstaller``, ``pyruntime``, ``wheel_only``)."""
         return self.platform_config.deployment_mode
 
+    def repair_wheel(self, wheel: Path) -> Path:
+        """
+        Make a freshly built wheel installable on other machines of the platform.
+
+        Nothing on Windows: the wheel is returned as it is. The Linux environment
+        runs ``auditwheel repair`` on a compiled wheel.
+
+        Parameters
+        ----------
+        wheel : Path
+            The wheel built in ``dist/``.
+
+        Returns
+        -------
+        Path
+            The wheel to use from now on.
+        """
+        return wheel
+
     @property
     def icon_file_path(self) -> Path | None:
         """The icon given to PyInstaller, or ``None`` when the platform has none."""
@@ -533,7 +552,8 @@ class Compiler:
             cwd=compiled_path,
         )
         logger.info(f"  [green]\u2713[/green] Wheel written to '{wheels_dir}'")
-        return self._find_wheel(wheels_dir)
+        # A platform may check and retag the wheel (auditwheel on Linux).
+        return self.env.repair_wheel(self._find_wheel(wheels_dir))
 
     def license_files(self) -> list[Path]:
         """

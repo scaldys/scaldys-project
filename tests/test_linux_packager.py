@@ -383,3 +383,96 @@ def test_install_creates_the_pyruntime(tmp_path, monkeypatch, bundle):
     # The path as the shell spells it (Git Bash on Windows writes /tmp/...).
     assert "/prefix/share/demo-app/1.2.0/wheels demo-app==1.2.0" in log
     assert _sh(prefix / "bin" / "demo", "x").stdout.strip() == "pyruntime x"
+
+
+# --- auditwheel ------------------------------------------------------------------
+
+
+def test_a_pure_wheel_is_not_repaired(app, monkeypatch):
+    env = LinuxBuildEnvironment(app, arch="x86_64")
+    monkeypatch.setattr("scaldys_project.platforms.linux.sys.platform", "linux")
+    monkeypatch.setattr(env, "run_command", lambda *a, **k: pytest.fail("ran auditwheel"))
+    wheel = _write(app / "dist" / "demo_app-1.2.0-py3-none-any.whl", "w")
+    assert env.repair_wheel(wheel) == wheel
+
+
+def test_a_compiled_wheel_is_repaired_for_manylinux(tmp_path, monkeypatch):
+    app = make_app(tmp_path / "demo-app", linux='[linux]\nmanylinux = "2_34"\n')
+    env = LinuxBuildEnvironment(app, arch="aarch64")
+    wheel = _write(app / "dist" / "demo_app-1.2.0-cp313-cp313-linux_aarch64.whl", "w")
+    monkeypatch.setattr("scaldys_project.platforms.linux.sys.platform", "linux")
+    monkeypatch.setattr(
+        "scaldys_project.platforms.linux.shutil.which",
+        lambda name: "/usr/bin/auditwheel" if name == "auditwheel" else None,
+    )
+    calls: list[list[str]] = []
+
+    def run(cmd, *args, **kwargs):
+        calls.append(cmd)
+        out = Path(cmd[cmd.index("--wheel-dir") + 1])
+        _write(out / "demo_app-1.2.0-cp313-cp313-manylinux_2_34_aarch64.whl", "repaired")
+        return "", ""
+
+    monkeypatch.setattr(env, "run_command", run)
+    repaired = env.repair_wheel(wheel)
+    assert calls[0][:4] == ["/usr/bin/auditwheel", "repair", "--plat", "manylinux_2_34_aarch64"]
+    assert repaired == app / "dist" / "demo_app-1.2.0-cp313-cp313-manylinux_2_34_aarch64.whl"
+    assert repaired.read_text() == "repaired"
+    assert not wheel.exists()
+
+
+def test_auditwheel_runs_through_uv_when_not_installed(app, monkeypatch):
+    env = LinuxBuildEnvironment(app, arch="x86_64")
+    wheel = _write(app / "dist" / "demo_app-1.2.0-cp313-cp313-linux_x86_64.whl", "w")
+    monkeypatch.setattr("scaldys_project.platforms.linux.sys.platform", "linux")
+    monkeypatch.setattr(
+        "scaldys_project.platforms.linux.shutil.which",
+        lambda name: "/bin/uv" if name == "uv" else None,
+    )
+    calls: list[list[str]] = []
+    monkeypatch.setattr(env, "run_command", lambda cmd, *a, **k: calls.append(cmd) or ("", ""))
+    with pytest.raises(RuntimeError, match="0 wheels"):
+        env.repair_wheel(wheel)
+    assert calls[0][:4] == ["/bin/uv", "tool", "run", "auditwheel"]
+
+
+def test_no_auditwheel_off_linux(app, monkeypatch):
+    env = LinuxBuildEnvironment(app, arch="x86_64")
+    monkeypatch.setattr("scaldys_project.platforms.linux.sys.platform", "win32")
+    wheel = _write(app / "dist" / "demo_app-1.2.0-cp313-cp313-linux_x86_64.whl", "w")
+    assert env.repair_wheel(wheel) == wheel
+
+
+def test_windows_wheels_are_not_repaired(tmp_path):
+    from scaldys_project.common.build import BuildEnvironment
+
+    app = make_app(tmp_path / "demo-app")
+    wheel = tmp_path / "x-1-cp313-cp313-win_amd64.whl"
+    assert BuildEnvironment(app).repair_wheel(wheel) == wheel
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="a native Linux build")
+def test_a_compiled_sample_gives_a_manylinux_wheel(tmp_path):
+    import zipfile
+
+    app = make_app(
+        tmp_path / "demo-app",
+        linux='[linux]\ndeployment_mode = "wheel_only"\n',
+    )
+    _write(app / "src" / "demo_app" / "fast.py", "def twice(x):\n    return 2 * x\n")
+    text = (app / "scaldys-project.toml").read_text()
+    _write(app / "scaldys-project.toml", '[cython]\ncompiled_modules = ["demo_app.fast"]\n' + text)
+    _write(
+        app / "pyproject.toml",
+        (app / "pyproject.toml").read_text()
+        + '\n[build-system]\nrequires = ["setuptools"]\nbuild-backend = "setuptools.build_meta"\n',
+    )
+    builder = LinuxBuilder(app)
+    builder.build_distribution()
+
+    (wheel,) = (app / "dist").glob("*.whl")
+    assert f"manylinux_2_28_{builder.env.arch}" in wheel.name or "manylinux" in wheel.name
+    names = zipfile.ZipFile(wheel).namelist()
+    assert any(n.startswith("demo_app/fast.") and n.endswith(".so") for n in names)
+    assert "demo_app/fast.py" not in names

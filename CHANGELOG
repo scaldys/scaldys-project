@@ -35,6 +35,11 @@
       ``bundle_pyruntime`` the wheels of every dependency are bundled too and the
       packages install offline. ``wheel_only`` builds the wheel and copies the
       documentation to ``artifacts/documentation/``.
+    - On Linux a compiled wheel is checked and retagged by ``auditwheel repair``
+      for ``manylinux_<baseline>_<arch>`` (``[linux] manylinux``), the wheels of
+      internal dependencies included; pure wheels are left as they are.
+      ``auditwheel`` is the one in ``PATH`` or runs with ``uv tool run``. The new
+      ``BuildEnvironment.repair_wheel`` hook does nothing on Windows.
 
 **Changed**:
     - The build pipeline is split into a shared part and a packager per platform:

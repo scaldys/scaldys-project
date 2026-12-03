@@ -142,6 +142,75 @@ class LinuxBuildEnvironment(BuildEnvironment):
                 return version
         return self.linux.manylinux.replace("_", ".")
 
+    @property
+    def manylinux_tag(self) -> str:
+        """The platform tag of the wheels: ``manylinux_<baseline>_<arch>``."""
+        return f"manylinux_{self.linux.manylinux}_{self.arch}"
+
+    def repair_wheel(self, wheel: Path) -> Path:
+        """
+        Check a compiled wheel with ``auditwheel`` and retag it for ``manylinux``.
+
+        A wheel built on Linux is tagged ``linux_<arch>``, which uv and PyPI do not
+        treat as portable. ``auditwheel repair --plat manylinux_<baseline>_<arch>``
+        checks the libraries its extensions link against (Cython extensions link
+        only to the C library) and retags it; the repaired wheel replaces the
+        original in ``dist/``. Pure wheels (``-none-any``) are returned unchanged,
+        and so is every wheel built elsewhere than on Linux.
+
+        ``auditwheel`` is the one in ``PATH`` (the manylinux images have it), else
+        run with ``uv tool run``.
+
+        Parameters
+        ----------
+        wheel : Path
+            The wheel built in ``dist/``.
+
+        Returns
+        -------
+        Path
+            The repaired wheel, or *wheel* when there was nothing to repair.
+
+        Raises
+        ------
+        RuntimeError
+            If ``auditwheel`` fails (an extension needs a library newer than the
+            baseline, for one) or produces no wheel.
+        """
+        if wheel.name.endswith("-none-any.whl"):
+            logger.info(f"  [green]►[/green] '{wheel.name}' is pure Python: no auditwheel")
+            return wheel
+        if not sys.platform.startswith("linux"):
+            logger.warning(f"  '{wheel.name}' was not built on Linux: auditwheel skipped.")
+            return wheel
+        auditwheel = shutil.which("auditwheel")
+        if auditwheel:
+            cmd = [auditwheel]
+        else:
+            uv = shutil.which("uv")
+            if not uv:
+                raise RuntimeError(
+                    "Neither auditwheel nor uv found in PATH: cannot repair the wheel."
+                )
+            cmd = [uv, "tool", "run", "auditwheel"]
+        out_dir = self.build_dir_path / "auditwheel"
+        safe_empty_dir(out_dir)
+        logger.info(f"[bold]Repairing '{wheel.name}' for {self.manylinux_tag}...[/bold]")
+        self.run_command(
+            [*cmd, "repair", "--plat", self.manylinux_tag, "--wheel-dir", str(out_dir), str(wheel)],
+            f"auditwheel could not make '{wheel.name}' a {self.manylinux_tag} wheel",
+        )
+        repaired = sorted(out_dir.glob("*.whl"))
+        if len(repaired) != 1:
+            raise RuntimeError(
+                f"auditwheel wrote {len(repaired)} wheels to '{out_dir}', expected one."
+            )
+        target = wheel.parent / repaired[0].name
+        safe_unlink(wheel)
+        safe_copy(repaired[0], target)
+        logger.info(f"  [green]✓[/green] '{target.name}'")
+        return target
+
     def script_values(self) -> dict[str, str]:
         """The values of the placeholders of ``install.sh`` and ``uninstall.sh``."""
         return {
