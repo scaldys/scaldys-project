@@ -155,7 +155,7 @@ def docker_command(
 
 def check_docker() -> str:
     """
-    Verify that Docker is installed and its engine runs.
+    Verify that Docker is installed and its engine runs Linux containers.
 
     Returns
     -------
@@ -165,7 +165,7 @@ def check_docker() -> str:
     Raises
     ------
     ContainerError
-        If Docker is missing or not running.
+        If Docker is missing, not running, or set to Windows containers.
     """
     docker = shutil.which("docker")
     if docker is None:
@@ -174,7 +174,7 @@ def check_docker() -> str:
             "and macOS); it is not in PATH."
         )
     result = subprocess.run(
-        [docker, "info", "--format", "{{.ServerVersion}}"],
+        [docker, "info", "--format", "{{.OSType}}"],
         capture_output=True,
         text=True,
         check=False,
@@ -183,6 +183,12 @@ def check_docker() -> str:
         raise ContainerError(
             "The Docker engine is not running: start Docker Desktop (or the docker "
             f"service) and retry. ({result.stderr.strip().splitlines()[-1:] or ''})"
+        )
+    os_type = result.stdout.strip()
+    if os_type != "linux":
+        raise ContainerError(
+            f"The Docker engine runs {os_type or 'unknown'} containers; a Linux build needs "
+            "Linux containers (in Docker Desktop: 'Switch to Linux containers')."
         )
     return docker
 

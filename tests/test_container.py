@@ -83,6 +83,17 @@ def test_docker_not_running(monkeypatch):
         container.check_docker()
 
 
+def test_docker_with_windows_containers(monkeypatch):
+    monkeypatch.setattr(container.shutil, "which", lambda name: "docker")
+    monkeypatch.setattr(
+        container.subprocess,
+        "run",
+        lambda *a, **k: subprocess.CompletedProcess(a, 0, "windows\n", ""),
+    )
+    with pytest.raises(ContainerError, match="Linux containers"):
+        container.check_docker()
+
+
 def test_a_failed_container_build(tmp_path, monkeypatch):
     monkeypatch.setattr(container, "check_docker", lambda: "docker")
     monkeypatch.setattr(
