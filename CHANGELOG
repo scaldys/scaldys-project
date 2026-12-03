@@ -19,6 +19,11 @@
       ``WindowsBuildEnvironment``, ``WindowsPackager`` and ``WindowsBuilder``).
       ``scaldys_project.windows.builder`` re-exports them; ``Packager`` there is
       ``WindowsPackager``. No change of behaviour.
+    - Compiling is platform-neutral: ``--compiler=msvc`` is passed on Windows only
+      (gcc or clang elsewhere), the compiled modules are found by the extension
+      suffixes of the platform (``.pyd``, ``.so``), the wheel packages both, object
+      files (``.o``) are not staged, and PyInstaller is the ``pyinstaller`` script
+      of the environment on every platform.
 
 
 [0.37.0] - 2026-11-24

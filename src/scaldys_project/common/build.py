@@ -8,10 +8,12 @@ platforms (``scaldys_project.platforms``) turn the result into an installer or a
 archive.
 """
 
+import importlib.machinery
 import logging
 import os
 import re
 import shutil
+import sys
 import tomllib
 from collections.abc import Iterable
 from pathlib import Path
@@ -89,6 +91,24 @@ def _remove_toml_sections(text: str, *section_headers: str) -> str:
         if not skipping:
             out.append(line)
     return "".join(out)
+
+
+def compiled_sources(compiled_path: Path) -> set[str]:
+    """
+    Return the ``.py`` files, relative to *compiled_path*, that were compiled there.
+
+    A compiled module is a file with an extension suffix of the platform
+    (``importlib.machinery.EXTENSION_SUFFIXES``: ``.pyd`` and ``.cp313-win_amd64.pyd``
+    on Windows, ``.so`` and ``.cpython-313-x86_64-linux-gnu.so`` on Linux); its
+    source is the ``.py`` of the same name, without the platform tag.
+    """
+    suffixes = {s.rsplit(".", 1)[-1] for s in importlib.machinery.EXTENSION_SUFFIXES}
+    sources: set[str] = set()
+    for path in compiled_path.rglob("*"):
+        if path.is_file() and path.suffix.lstrip(".") in suffixes:
+            rel = path.relative_to(compiled_path)
+            sources.add(str(rel.with_name(rel.name.split(".")[0] + ".py")))
+    return sources
 
 
 class BuildEnvironment(BaseBuildEnvironment):
@@ -232,28 +252,14 @@ class Compiler:
                 )
 
             logger.info("  [green]\u25ba[/green] Compiling modules with Cython...")
-            # -P disables adding cwd to sys.path (security/reproducibility).
-            # --compiler=msvc is required for CPython extensions on Windows.
-            cmd = [
-                str(self.env.python_exe_path),
-                "-P",
-                "-m",
-                "scaldys_project.common.compile_runner",
-                "build_ext",
-                "--build-lib",
-                str(compiled_path),
-                "--compiler=msvc",
-            ]
-            self.env.run_command(cmd, "Error running Cython build", cwd=self.env.project_path)
+            self.env.run_command(
+                self.cython_command(), "Error running Cython build", cwd=self.env.project_path
+            )
 
-            # 3. Identify which modules were compiled to .pyd so their .py
-            #    source files are excluded from the staging copy below.
-            for pyd in compiled_path.rglob("*.pyd"):
-                rel_pyd = pyd.relative_to(compiled_path)
-                # Strip the platform suffix (e.g. .cp313-win_amd64) from the stem.
-                name = rel_pyd.name.split(".")[0]
-                py_rel_path = rel_pyd.with_name(f"{name}.py")
-                compiled_py_files.add(str(py_rel_path))
+            # 3. Identify which modules were compiled (.pyd on Windows, .so
+            #    elsewhere) so their .py source files are excluded from the
+            #    staging copy below.
+            compiled_py_files = compiled_sources(compiled_path)
         else:
             logger.info(
                 "  [green]\u25ba[/green] No compiled_modules declared. Staging source files only."
@@ -274,7 +280,7 @@ class Compiler:
                 # Ignore common junk and build artifacts
                 if (
                     name == "__pycache__"
-                    or name.endswith((".pyc", ".pyo", ".c", ".html", ".obj", ".lib", ".exp"))
+                    or name.endswith((".pyc", ".pyo", ".c", ".html", ".obj", ".lib", ".exp", ".o"))
                     or str(full_rel_path) in compiled_py_files
                 ):
                     ignored.append(name)
@@ -288,6 +294,27 @@ class Compiler:
             logger.info("  [green]\u25ba[/green] Cleaning up lingering .c files in src...")
             for c_file in src_path.rglob("*.c"):
                 safe_unlink(c_file)
+
+    def cython_command(self) -> list[str]:
+        """
+        Return the command that compiles the declared modules into the staging area.
+
+        ``-P`` keeps the working directory off ``sys.path``. On Windows the
+        extensions are built with MSVC (``--compiler=msvc``); elsewhere with the
+        platform's default compiler (gcc or clang).
+        """
+        cmd = [
+            str(self.env.python_exe_path),
+            "-P",
+            "-m",
+            "scaldys_project.common.compile_runner",
+            "build_ext",
+            "--build-lib",
+            str(self.env.src_compiled_dir_path),
+        ]
+        if sys.platform == "win32":
+            cmd.append("--compiler=msvc")
+        return cmd
 
     def run_pyinstaller(self) -> None:
         """
@@ -463,7 +490,7 @@ class Compiler:
             f'include = ["{self.env.project_package_name}*"]\n'
             "\n"
             "[tool.setuptools.package-data]\n"
-            '"*" = ["*.pyd"]\n'
+            '"*" = ["*.pyd", "*.so"]\n'
         )
         dest_pyproject.write_text(text, encoding="utf-8")
 
