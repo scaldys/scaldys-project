@@ -334,6 +334,11 @@ class LinuxBuildEnvironment(BuildEnvironment):
                         f"Unknown script '{self.linux.script_dir}/{path.name}': the scripts a "
                         f"project may replace are {', '.join(sorted(known))}."
                     )
+        if self.deployment_mode != "wheel_only" and not Compiler(self).license_files():
+            logger.warning(
+                "  [yellow]⚠[/yellow] No licence file ([project] license-files): the "
+                "archive will carry only the licences of the bundled libraries."
+            )
         issues.extend(self._check_internal_constraints())
         match_issues = self.validate_cython_modules()
         if match_issues:

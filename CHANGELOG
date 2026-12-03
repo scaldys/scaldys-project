@@ -47,8 +47,19 @@
       created in the container, and ``scaldys-project build linux --native`` run
       in the project. ``aarch64`` runs under QEMU on an x86_64 host. New pytest
       marker ``docker`` for the real container build, skipped without Docker.
+    - Commands: ``build linux [--arch x86_64|aarch64] [--container|--native]``
+      (natively on Linux, in a container elsewhere), ``build platforms`` (every
+      platform the host can build: Windows natively on Windows, and each of
+      ``[linux] architectures``), ``clean linux [--arch]`` (keeps the artifacts of
+      other platforms), and ``check`` checks the Linux compliance of a project that
+      packages for Linux.
+    - CI runs the tests on ``ubuntu-24.04-arm`` too; classifier
+      ``Operating System :: POSIX :: Linux``.
 
 **Changed**:
+    - ``build all`` builds the documentation and the distribution of the **host**
+      platform (Linux on Linux); ``build windows`` exits with a clear message
+      elsewhere than on Windows.
     - The build pipeline is split into a shared part and a packager per platform:
       ``scaldys_project.common.build`` (``BuildEnvironment``, ``Compiler``: staging,
       Cython, the wheel, PyInstaller) and ``scaldys_project.platforms``

@@ -9,6 +9,15 @@ from scaldys_project.windows.builder import reset_built_wheels
 
 
 @pytest.fixture(autouse=True)
+def _windows_host(monkeypatch):
+    """The CLI tests act as on a Windows host, whatever OS runs them; a test
+    of another host patches ``cmd_build._host`` itself."""
+    from scaldys_project.cli.commands import cmd_build
+
+    monkeypatch.setattr(cmd_build, "_host", lambda: "windows")
+
+
+@pytest.fixture(autouse=True)
 def _fresh_wheel_cache():
     """Each test starts with an empty per-process internal-wheel cache."""
     reset_built_wheels()
