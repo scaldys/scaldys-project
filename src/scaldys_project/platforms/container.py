@@ -12,7 +12,9 @@ old glibc. ``build linux --container`` therefore runs the native Linux build ins
   its cache and its Pythons are kept in a Docker volume per architecture
   (``scaldys-project-uv-<arch>``), so a second build downloads nothing;
 - the environment is created in the container (``UV_PROJECT_ENVIRONMENT``), never
-  in the project's ``.venv`` of the host, with ``uv sync`` and the project's lock;
+  in the project's ``.venv`` of the host, with ``uv sync`` and the project's lock,
+  and with a Python managed by uv (``UV_PYTHON_PREFERENCE=only-managed``): the
+  Pythons of the image have no shared ``libpython``, which PyInstaller needs;
 - ``scaldys-project build linux --native --arch <arch>`` runs in the project's
   directory, with the project's own scaldys-project (a dev dependency).
 
@@ -138,6 +140,10 @@ def docker_command(
         "UV_PYTHON_INSTALL_DIR=/root/.cache/uv/python",
         "--env",
         "UV_LINK_MODE=copy",
+        # The Pythons of the manylinux image (/opt/python) have no shared
+        # libpython, which PyInstaller needs: use uv's own Pythons.
+        "--env",
+        "UV_PYTHON_PREFERENCE=only-managed",
         "--workdir",
         workdir,
         image(arch, manylinux),

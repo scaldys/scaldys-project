@@ -37,6 +37,7 @@ def test_the_command_of_a_standalone_project(tmp_path):
     assert "scaldys-project-uv-x86_64:/root/.cache/uv" in cmd
     assert cmd[cmd.index("--workdir") + 1] == "/src/demo-app"
     assert "UV_PROJECT_ENVIRONMENT=/opt/scaldys-venv" in cmd
+    assert "UV_PYTHON_PREFERENCE=only-managed" in cmd
     assert cmd[-4:-1] == ["quay.io/pypa/manylinux_2_28_x86_64", "sh", "-c"]
     script = cmd[-1]
     assert "uv sync &&" in script
