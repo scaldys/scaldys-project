@@ -1,5 +1,6 @@
 """Linux builds in a manylinux container: the docker command, and one real build."""
 
+import platform
 import shutil
 import subprocess
 import tarfile
@@ -9,6 +10,7 @@ import pytest
 
 from scaldys_project.platforms import container
 from scaldys_project.platforms.container import ContainerError, docker_command, image
+from scaldys_project.platforms.linux import normalize_arch
 
 from .conftest import make_member
 
@@ -154,9 +156,11 @@ def test_a_frozen_sample_built_in_a_container(tmp_path):
         app / "scaldys-project.toml", '[app]\ndeployment_mode = "pyinstaller"\nexe_name = "demo"\n'
     )
 
-    container.build_in_container(app, "x86_64")
+    # The host's own architecture: a CI runner has no QEMU for the other one.
+    arch = normalize_arch(platform.machine())
+    container.build_in_container(app, arch)
 
-    archive = app / "artifacts" / "linux-x86_64" / "demo-app-1.0.0-linux-x86_64.tar.gz"
+    archive = app / "artifacts" / f"linux-{arch}" / f"demo-app-1.0.0-linux-{arch}.tar.gz"
     with tarfile.open(archive) as tar:
         names = tar.getnames()
     assert "demo-app-1.0.0/bin/demo" in names
@@ -170,7 +174,7 @@ def test_a_frozen_sample_built_in_a_container(tmp_path):
             "--rm",
             "--volume",
             f"{archive.parent}:/a:ro",
-            "quay.io/pypa/manylinux_2_28_x86_64",
+            image(arch),
             "sh",
             "-c",
             "cd /tmp && tar xzf /a/" + archive.name + " && demo-app-1.0.0/install.sh --user"

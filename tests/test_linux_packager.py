@@ -352,11 +352,13 @@ def test_bundle_pyruntime_downloads_the_dependencies(tmp_path, monkeypatch):
     env = LinuxBuildEnvironment(make_pyruntime_app(tmp_path / "a", bundle=True), arch="x86_64")
     calls: list[list[str]] = []
     monkeypatch.setattr(env, "run_command", lambda cmd, *a, **k: calls.append(cmd) or ("", ""))
-    monkeypatch.setattr("scaldys_project.platforms.linux.shutil.which", lambda name: "uv")
+    # A real file: on Linux, stage() also copies uv into the archive.
+    uv = str(_write(tmp_path / "fake-bin" / "uv", "#!/bin/sh\n"))
+    monkeypatch.setattr("scaldys_project.platforms.linux.shutil.which", lambda name: uv)
     root = LinuxPackager(env).stage()
     assert "OFFLINE='1'" in (root / "bin" / "setup_pyruntime.sh").read_text()
     (cmd,) = calls
-    assert cmd[:6] == ["uv", "tool", "run", "--python", "3.13", "pip"]
+    assert cmd[:6] == [uv, "tool", "run", "--python", "3.13", "pip"]
     assert "download" in cmd and "demo-app==1.2.0" in cmd
     assert cmd[cmd.index("--dest") + 1] == str(root / "wheels")
 
