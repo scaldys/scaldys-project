@@ -8,6 +8,19 @@
     Docs       for any documentation changes
 
 
+[Unreleased]
+------------
+
+**Changed**:
+    - The build pipeline is split into a shared part and a packager per platform:
+      ``scaldys_project.common.build`` (``BuildEnvironment``, ``Compiler``: staging,
+      Cython, the wheel, PyInstaller) and ``scaldys_project.platforms``
+      (``host_platform``, the ``Packager`` protocol; ``platforms.windows`` with
+      ``WindowsBuildEnvironment``, ``WindowsPackager`` and ``WindowsBuilder``).
+      ``scaldys_project.windows.builder`` re-exports them; ``Packager`` there is
+      ``WindowsPackager``. No change of behaviour.
+
+
 [0.37.0] - 2026-11-24
 ---------------------
 
