@@ -232,6 +232,32 @@ What happens next depends on the app's deployment mode:
 A member without a ``docs/`` folder skips the documentation step of
 ``build all`` with an info message.
 
+**Extras.**  The internal closure follows the ``dependencies`` of the app.  An
+app whose members are optional for those who install it from a wheel declares
+them as extras and names the ones its installer bundles in
+``[app] bundle_extras``:
+
+.. code-block:: toml
+
+    # packages/my-suite/pyproject.toml
+    [project]
+    dependencies = ["store==2.0.0"]
+
+    [project.optional-dependencies]
+    report = ["report==2.0.0"]
+    rotating = ["rotating==2.0.0"]
+    all = ["my-suite[report,rotating]"]
+
+    # packages/my-suite/scaldys-project.toml
+    [app]
+    bundle_extras = ["report", "rotating"]
+
+The members those extras need are then built and bundled like the
+dependencies, including the extras they ask of other members
+(``rotating[report]``) and an extra that names the app itself (``all``).  Their
+version constraints are checked, ``pyruntime`` installs ``my-suite[report,rotating]``,
+and ``check`` reports an extra the project does not declare.
+
 The "bundle" app pattern
 ------------------------
 

@@ -137,11 +137,17 @@ class AppConfig:
     exe_name : str or None
         Base name of the executable produced by PyInstaller (no ``.exe``).
         ``None``: the ``[project] name``.
+    bundle_extras : list of str
+        Extras of the project (``[project.optional-dependencies]``) that the
+        application bundles, on every platform: the workspace members they need
+        are built and frozen with it, and ``pyruntime`` installs
+        ``<name>[<extras>]``. Empty (default): the dependencies only.
     """
 
     deployment_mode: str | None = None
     bundle_pyruntime: bool | None = None
     exe_name: str | None = None
+    bundle_extras: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -336,6 +342,11 @@ def load_config(project_path: Path, workspace_root: Path | None = None) -> Build
         _check_deployment_mode(config_file, section, section_data.get("deployment_mode"))
         _check_exe_name(config_file, section, section_data.get("exe_name"))
     _check_linux(config_file, linux_data)
+    extras = app_data.get("bundle_extras", [])
+    if not isinstance(extras, list) or not all(isinstance(e, str) and e for e in extras):
+        raise RuntimeError(
+            f"{config_file}: [app] bundle_extras must be a list of extra names, got {extras!r}"
+        )
 
     return BuildConfig(
         cython=CythonConfig(
@@ -346,6 +357,7 @@ def load_config(project_path: Path, workspace_root: Path | None = None) -> Build
             deployment_mode=app_data.get("deployment_mode"),
             bundle_pyruntime=app_data.get("bundle_pyruntime"),
             exe_name=app_data.get("exe_name"),
+            bundle_extras=list(app_data.get("bundle_extras", [])),
         ),
         windows=WindowsConfig(
             script_dir=windows_data.get("script_dir", "packaging/windows"),

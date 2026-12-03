@@ -10,6 +10,7 @@ This module only reads metadata.  It never runs uv.
 """
 
 import tomllib
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -45,6 +46,14 @@ class Member:
         value is the version constraint, or ``None`` when there is none.
     private : bool
         ``True`` when the ``Private :: Do Not Upload`` classifier is set.
+    internal_extras : dict of str to dict of str to SpecifierSet or None
+        Per extra (``[project.optional-dependencies]``), its dependencies on other
+        workspace members, as ``internal_deps``.
+    requested_extras : dict of str to frozenset of str
+        The extras asked of other members (``other[report]``), in the
+        dependencies (key ``""``) and in each extra of this member.  An extra
+        that names this member (``all = ["me[a,b]"]``) is recorded under the
+        member's own key.
     """
 
     name: str
@@ -53,6 +62,20 @@ class Member:
     package_name: str
     internal_deps: dict[str, SpecifierSet | None] = field(default_factory=dict)
     private: bool = False
+    internal_extras: dict[str, dict[str, SpecifierSet | None]] = field(default_factory=dict)
+    requested_extras: dict[str, dict[str, frozenset[str]]] = field(default_factory=dict)
+
+    def internal_extras_names(self) -> list[str]:
+        """The names of this member's extras (``[project.optional-dependencies]``)."""
+        return list(self.internal_extras)
+
+    def internal_keys(self) -> set[str]:
+        """The members this one depends on, in its dependencies or any extra."""
+        keys = set(self.internal_deps)
+        for deps in self.internal_extras.values():
+            keys.update(deps)
+        keys.discard(self.key)
+        return keys
 
     @property
     def key(self) -> str:
@@ -120,7 +143,7 @@ class Workspace:
                 cycle = " -> ".join([*chain[chain.index(key) :], key])
                 raise WorkspaceError(f"Dependency cycle between workspace members: {cycle}")
             state[key] = 1
-            for dep in self.members[key].internal_deps:
+            for dep in sorted(self.members[key].internal_keys()):
                 visit(dep, [*chain, key])
             state[key] = 2
             order.append(key)
@@ -140,25 +163,50 @@ class Workspace:
             wanted.add(key)
         return [key for key in order if key in wanted]
 
-    def internal_closure(self, name: str) -> list[str]:
+    def internal_closure(self, name: str, extras: Iterable[str] = ()) -> list[str]:
         """
         Return the transitive internal dependencies of *name*, in topological order.
 
         The member itself is not included.
+
+        Parameters
+        ----------
+        name : str
+            The member.
+        extras : iterable of str, optional
+            Extras of the member whose dependencies are included too, and the
+            extras those ask of other members (``other[report]``), transitively.
+
+        Raises
+        ------
+        WorkspaceError
+            If *name* is not a member, or an extra is not one of its extras.
         """
         root_key = canonicalize_name(name)
         if root_key not in self.members:
             raise WorkspaceError(f"'{name}' is not a workspace member.")
-        seen: set[str] = set()
-        stack = list(self.members[root_key].internal_deps)
+        unknown = sorted(set(extras) - set(self.members[root_key].internal_extras_names()))
+        if unknown:
+            raise WorkspaceError(f"'{name}' has no extra {', '.join(map(repr, unknown))}.")
+        seen: set[tuple[str, str]] = set()  # (member, extra or "")
+        stack: list[tuple[str, str]] = [(root_key, ""), *((root_key, e) for e in extras)]
+        members: set[str] = set()
         while stack:
-            key = stack.pop()
-            if key in seen:
+            key, extra = stack.pop()
+            if (key, extra) in seen or key not in self.members:
                 continue
-            seen.add(key)
-            stack.extend(self.members[key].internal_deps)
-        seen.discard(root_key)
-        return self.topological_order(sorted(seen)) if seen else []
+            seen.add((key, extra))
+            member = self.members[key]
+            deps = member.internal_deps if extra == "" else member.internal_extras.get(extra, {})
+            for dep in deps:
+                if dep != key:
+                    members.add(dep)
+                    stack.append((dep, ""))
+            for dep, asked in member.requested_extras.get(extra, {}).items():
+                stack.extend((dep, e) for e in asked)
+        members.discard(root_key)
+        seen_members = members
+        return self.topological_order(sorted(seen_members)) if seen_members else []
 
     def member_names(self) -> list[str]:
         """Return the members' ``[project] name`` values, in discovery order."""
@@ -183,16 +231,33 @@ def _workspace_sources(data: dict[str, Any]) -> set[str]:
 
 def _read_member(path: Path, data: dict[str, Any], root_sources: set[str]) -> Member:
     project = data["project"]
-    ws_names = _workspace_sources(data) | root_sources
-    internal: dict[str, SpecifierSet | None] = {}
-    for dep in project.get("dependencies", []):
-        try:
-            req = Requirement(dep)
-        except InvalidRequirement:
-            continue
-        key = canonicalize_name(req.name)
-        if key in ws_names:
-            internal[key] = req.specifier if str(req.specifier) else None
+    own_key = canonicalize_name(project["name"])
+    ws_names = _workspace_sources(data) | root_sources | {own_key}
+
+    def internal_of(
+        requirements: list[str],
+    ) -> tuple[dict[str, SpecifierSet | None], dict[str, frozenset[str]]]:
+        deps: dict[str, SpecifierSet | None] = {}
+        asked: dict[str, frozenset[str]] = {}
+        for text in requirements:
+            try:
+                req = Requirement(text)
+            except InvalidRequirement:
+                continue
+            key = canonicalize_name(req.name)
+            if key not in ws_names:
+                continue
+            if key != own_key:
+                deps[key] = req.specifier if str(req.specifier) else None
+            if req.extras:
+                asked[key] = asked.get(key, frozenset()) | frozenset(req.extras)
+        return deps, asked
+
+    internal, requested_main = internal_of(project.get("dependencies", []))
+    internal_extras: dict[str, dict[str, SpecifierSet | None]] = {}
+    requested: dict[str, dict[str, frozenset[str]]] = {"": requested_main}
+    for extra, requirements in project.get("optional-dependencies", {}).items():
+        internal_extras[extra], requested[extra] = internal_of(requirements)
     return Member(
         name=project["name"],
         path=path.resolve(),
@@ -200,6 +265,8 @@ def _read_member(path: Path, data: dict[str, Any], root_sources: set[str]) -> Me
         package_name=project["name"].replace("-", "_"),
         internal_deps=internal,
         private=PRIVATE_CLASSIFIER in project.get("classifiers", []),
+        internal_extras=internal_extras,
+        requested_extras=requested,
     )
 
 
@@ -248,7 +315,11 @@ def load_workspace(root: Path) -> Workspace:
     # Keep only dependencies that are actual members.
     for key, member in list(members.items()):
         deps = {k: v for k, v in member.internal_deps.items() if k in members and k != key}
-        if deps != member.internal_deps:
+        extras = {
+            extra: {k: v for k, v in d.items() if k in members and k != key}
+            for extra, d in member.internal_extras.items()
+        }
+        if deps != member.internal_deps or extras != member.internal_extras:
             members[key] = Member(
                 name=member.name,
                 path=member.path,
@@ -256,6 +327,8 @@ def load_workspace(root: Path) -> Workspace:
                 package_name=member.package_name,
                 internal_deps=deps,
                 private=member.private,
+                internal_extras=extras,
+                requested_extras=member.requested_extras,
             )
 
     return Workspace(root=root, members=members, is_virtual_root="project" not in data)

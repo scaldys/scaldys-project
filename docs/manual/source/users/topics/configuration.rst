@@ -144,6 +144,14 @@ or ``[linux]`` wins over the same key of ``[app]``; a project with only
    * - ``exe_name``
      - not set
      - The default name of the command on every platform.
+   * - ``bundle_extras``
+     - ``[]``
+     - Extras of the project (``[project.optional-dependencies]``) that the
+       application bundles on every platform.  In a uv workspace the members
+       they need (and the extras those ask of other members, such as
+       ``other[report]``) are built and frozen with the application;
+       ``pyruntime`` installs ``<name>[<extras>]``.  ``check`` reports an
+       extra the project does not declare.  See :ref:`uv_workspaces`.
 
 ``[windows]``
 -------------

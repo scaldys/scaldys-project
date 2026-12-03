@@ -25,6 +25,7 @@ def _mock_env(tmp_path: Path) -> MagicMock:
     (tmp_path / ".python-version").write_text("3.13\n")
     env = MagicMock()
     env.project_name = "my-app"
+    env.requirement = "my-app"  # with [app] bundle_extras: "my-app[a,b]"
     env.python_version_file_path = tmp_path / ".python-version"
     env.artifacts_dir_path = tmp_path / "artifacts"
     env.dist_wheels_dir_path = tmp_path / "dist"
@@ -44,6 +45,14 @@ def test_build_pyruntime_installs_project_wheel(tmp_path):
     assert cmd[cmd.index("--find-links") + 1] == str(tmp_path / "dist")
     assert cmd[-2:] == ["my-app", "pyyaml"]
     assert "softspin" not in cmd
+
+
+def test_build_pyruntime_installs_the_bundled_extras(tmp_path):
+    env = _mock_env(tmp_path)
+    env.requirement = "my-app[report,demos]"
+    with patch("scaldys_project.windows.builder.shutil.which", return_value=FAKE_UV):
+        Packager(env)._build_pyruntime()
+    assert _install_cmd(env.run_command)[-2:] == ["my-app[report,demos]", "pyyaml"]
 
 
 def test_build_pyruntime_without_uv_raises(tmp_path):

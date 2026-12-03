@@ -12,6 +12,7 @@ set -eu
 NAME='@NAME@'
 VERSION='@VERSION@'
 OFFLINE='@OFFLINE@'
+REQUIREMENT='@REQUIREMENT@'  # the project with the extras it bundles
 
 DEST=$(cd "$(dirname "$0")/.." && pwd)
 PYTHON_VERSION=$(tr -d ' \r\n' < "$DEST/.python-version")
@@ -30,8 +31,8 @@ rm -rf "$DEST/pyruntime"
 "$UV" venv --quiet --python "$PYTHON_VERSION" "$DEST/pyruntime"
 if [ "$OFFLINE" = 1 ]; then
     "$UV" pip install --quiet --python "$DEST/pyruntime/bin/python" \
-        --offline --no-index --find-links "$DEST/wheels" "$NAME==$VERSION"
+        --offline --no-index --find-links "$DEST/wheels" "$REQUIREMENT"
 else
     "$UV" pip install --quiet --python "$DEST/pyruntime/bin/python" \
-        --find-links "$DEST/wheels" "$NAME==$VERSION"
+        --find-links "$DEST/wheels" "$REQUIREMENT"
 fi

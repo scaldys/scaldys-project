@@ -221,6 +221,7 @@ class LinuxBuildEnvironment(BuildEnvironment):
             "GLIBC": self.glibc,
             "MODE": self.deployment_mode,
             "OFFLINE": "1" if self.linux.bundle_pyruntime else "0",
+            "REQUIREMENT": f"{self.requirement}=={self.version}",
         }
 
     def script_source(self, name: str) -> str:
@@ -478,7 +479,7 @@ class LinuxPackager:
                 str(wheels),
                 "--find-links",
                 str(wheels),
-                f"{env.project_name}=={env.version}",
+                f"{env.requirement}=={env.version}",
             ],
             "Failed to download the dependency wheels",
         )

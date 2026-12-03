@@ -193,11 +193,21 @@ class BuildEnvironment(BaseBuildEnvironment):
         Return the workspace members this project depends on, libraries first.
 
         Empty for a standalone project or a member without internal dependencies.
+        The extras of ``[app] bundle_extras`` count: the members they need are
+        bundled too.
         """
         member = self.workspace_member
         if self.workspace is None or member is None:
             return []
-        return [self.workspace.members[k] for k in self.workspace.internal_closure(member.name)]
+        extras = [e for e in self.config.app.bundle_extras if e in member.internal_extras]
+        keys = self.workspace.internal_closure(member.name, extras)
+        return [self.workspace.members[k] for k in keys]
+
+    @property
+    def requirement(self) -> str:
+        """The project with its bundled extras, as ``pip`` installs it (``name[a,b]``)."""
+        extras = self.config.app.bundle_extras
+        return f"{self.project_name}[{','.join(extras)}]" if extras else self.project_name
 
     def _check_internal_constraints(self) -> list[str]:
         """
@@ -207,10 +217,18 @@ class BuildEnvironment(BaseBuildEnvironment):
         the dependency's current version does not satisfy is returned as an issue.
         """
         member = self.workspace_member
-        if self.workspace is None or member is None or not member.internal_deps:
-            return []
         issues: list[str] = []
-        for key, spec in member.internal_deps.items():
+        if self.workspace is None or member is None:
+            if self.config.app.bundle_extras:
+                issues.extend(self._check_bundle_extras(self._declared_extras()))
+            return issues
+        issues.extend(self._check_bundle_extras(member.internal_extras_names()))
+        constrained = dict(member.internal_deps)
+        for extra in self.config.app.bundle_extras:
+            constrained.update(member.internal_extras.get(extra, {}))
+        if not constrained:
+            return issues
+        for key, spec in constrained.items():
             dep = self.workspace.members[key]
             if spec is None:
                 logger.warning(
@@ -230,6 +248,21 @@ class BuildEnvironment(BaseBuildEnvironment):
         if not issues:
             logger.info("  [green]\u2713[/green] Internal workspace dependency constraints")
         return issues
+
+    def _declared_extras(self) -> list[str]:
+        """The extras of ``[project.optional-dependencies]`` of the project."""
+        with open(self.project_path / "pyproject.toml", "rb") as f:
+            project = tomllib.load(f).get("project", {})
+        return list(project.get("optional-dependencies", {}))
+
+    def _check_bundle_extras(self, declared: list[str]) -> list[str]:
+        """Return an issue per extra of ``[app] bundle_extras`` the project does not declare."""
+        return [
+            f"[app] bundle_extras names '{extra}', which is not an extra of the project "
+            f"([project.optional-dependencies]: {', '.join(declared) or 'none'})."
+            for extra in self.config.app.bundle_extras
+            if extra not in declared
+        ]
 
 
 class Compiler:

@@ -131,6 +131,11 @@ section, key by key, and ``[format]`` is read from the root file only.  See
     # bundle_pyruntime = false
     # exe_name = "myapp"
 
+    # bundle_extras — extras of the project the application bundles: the
+    # workspace members they need are frozen with it, and pyruntime installs
+    # "<name>[<extras>]".  Default: [] (the dependencies only).
+    # bundle_extras = ["report", "demos"]
+
 
     # ══════════════════════════════════════════════════════════════════════════
     # [windows] — Windows packaging settings

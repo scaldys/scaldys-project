@@ -55,6 +55,11 @@
       packages for Linux.
     - CI runs the tests on ``ubuntu-24.04-arm`` too; classifier
       ``Operating System :: POSIX :: Linux``.
+    - ``[app] bundle_extras``: extras of an application bundled on every platform.
+      The workspace closure follows the members an extra needs and the extras
+      asked of other members (``other[report]``, ``all = ["me[a,b]"]``); they
+      are built, frozen and constrained like the dependencies, ``pyruntime``
+      installs ``<name>[<extras>]``, and ``check`` reports an unknown extra.
 
 **Changed**:
     - ``build all`` builds the documentation and the distribution of the **host**

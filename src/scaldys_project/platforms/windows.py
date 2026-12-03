@@ -514,7 +514,7 @@ class WindowsPackager:
 
         python_exe = pyruntime_dir / "Scripts" / "python.exe"
         wheels_dir = self.env.dist_wheels_dir_path
-        package_name = self.env.project_name
+        package_name = self.env.requirement
         logger.info(
             f"  [green]\u25ba[/green] [3/3] Installing {package_name} "
             "(with dependencies) and pyyaml ..."
