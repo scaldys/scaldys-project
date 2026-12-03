@@ -472,7 +472,7 @@ def test_a_compiled_sample_gives_a_manylinux_wheel(tmp_path):
     builder.build_distribution()
 
     (wheel,) = (app / "dist").glob("*.whl")
-    assert f"manylinux_2_28_{builder.env.arch}" in wheel.name or "manylinux" in wheel.name
+    assert f"manylinux_2_28_{builder.env.arch}" in wheel.name
     names = zipfile.ZipFile(wheel).namelist()
     assert any(n.startswith("demo_app/fast.") and n.endswith(".so") for n in names)
     assert "demo_app/fast.py" not in names

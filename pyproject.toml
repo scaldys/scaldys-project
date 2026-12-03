@@ -78,7 +78,10 @@ exclude = ["artifacts", "build", "dist", ".venv"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["slow: runs real uv builds (deselect with -m \"not slow\")"]
+markers = [
+    "slow: runs real uv builds (deselect with -m \"not slow\")",
+    "docker: builds in a Linux container (skipped when Docker does not run)",
+]
 
 [tool.pyright]
 exclude = [".venv"]

@@ -40,6 +40,13 @@
       internal dependencies included; pure wheels are left as they are.
       ``auditwheel`` is the one in ``PATH`` or runs with ``uv tool run``. The new
       ``BuildEnvironment.repair_wheel`` hook does nothing on Windows.
+    - Linux builds in a manylinux container (``scaldys_project.platforms.container``):
+      ``quay.io/pypa/manylinux_<baseline>_<arch>`` with the parent of the project
+      root mounted (so sibling ``path`` sources resolve), uv installed in it, its
+      cache and Pythons kept in a Docker volume per architecture, the environment
+      created in the container, and ``scaldys-project build linux --native`` run
+      in the project. ``aarch64`` runs under QEMU on an x86_64 host. New pytest
+      marker ``docker`` for the real container build, skipped without Docker.
 
 **Changed**:
     - The build pipeline is split into a shared part and a packager per platform:
