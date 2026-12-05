@@ -8,8 +8,8 @@
     Docs       for any documentation changes
 
 
-[Unreleased]
-------------
+[0.40.0] - 2026-12-05
+---------------------
 
 **Changed**:
     - The Windows artifacts have a folder of their own, as those of Linux:

@@ -13,7 +13,8 @@ deployment mode — one of three distribution strategies:
 
 On Linux (x86_64 and aarch64, natively or in a manylinux container from
 Windows), `scaldys-project build linux` produces a `.tar.gz` with an
-`install.sh` in the same modes.
+`install.sh` in the `pyinstaller` and `pyruntime` modes, and the wheel alone in
+`wheel_only` mode.
 
 If you are starting a new project, use `scaldys-project init` to scaffold one
 from [scaldys-template](https://github.com/scaldys/scaldys-template) in a single
@@ -75,11 +76,11 @@ latest versions, you have two primary options:
 
 The manual's Developers section covers everything else a contributor needs:
 
-- [Architecture](docs/manual/source/developers/architecture.rst) — module
+- [Architecture](https://scaldys.github.io/scaldys-project/developers/architecture.html) — module
   layout, three-class composition pattern, execution flow, configuration
   loading, and why `compile_runner.py` runs as a subprocess
-- [Extension Points](docs/manual/source/developers/extension_points.rst) —
+- [Extension Points](https://scaldys.github.io/scaldys-project/developers/extension_points.html) —
   design conventions and how to add Cython modules, build steps, or a new
   platform builder
-- [Contributing](docs/manual/source/developers/contributing.rst) — linting, type
+- [Contributing](https://scaldys.github.io/scaldys-project/developers/contributing.html) — linting, type
   checking, building docs, versioning, and publishing

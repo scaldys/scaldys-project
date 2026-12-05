@@ -1,10 +1,10 @@
 [project]
 name = "scaldys-project"
-version = "0.39.0"
+version = "0.40.0"
 authors = [
   { name="Scaldys", email="scaldys@scaldys.net" },
 ]
-description = "A modular build system for Python projects targeting Windows."
+description = "Builds the documentation, wheels and installers of Python projects for Windows and Linux."
 readme = "README.md"
 requires-python = ">=3.13"
 classifiers = [
