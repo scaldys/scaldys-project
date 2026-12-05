@@ -8,8 +8,8 @@
     Docs       for any documentation changes
 
 
-[Unreleased]
-------------
+[0.39.0] - 2026-12-05
+---------------------
 
 **Fixed**:
     - The distribution wheel keeps the project's package data. The wheel build
