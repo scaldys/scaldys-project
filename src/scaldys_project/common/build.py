@@ -680,12 +680,36 @@ class Compiler:
         _BUILT_WHEELS[self.env.project_path] = wheel
 
 
+#: The files of a Sphinx HTML build that a reader does not need: the sources of the
+#: pages, the inventory for intersphinx, the build information, and the cache of the
+#: parsed documents (``.doctrees``, written into the HTML folder when sphinx-build
+#: gets no ``-d``: most of the size of a built guide).
+SPHINX_BUILD_FILES = ("_sources", "objects.inv", ".buildinfo", ".doctrees")
+
+
+def strip_sphinx_build_files(folder: Path) -> None:
+    """
+    Remove the `SPHINX_BUILD_FILES` from a copy of a built guide.
+
+    Parameters
+    ----------
+    folder : Path
+        The copied HTML folder of a guide.
+    """
+    for name in SPHINX_BUILD_FILES:
+        p = folder / name
+        if p.is_dir():
+            safe_rmtree(p)
+        elif p.exists():
+            safe_unlink(p)
+
+
 def copy_public_docs(env: BuildEnvironment, dest_root: Path) -> list[Path]:
     """
     Copy the built HTML of the ``public_doc_dirs`` to ``dest_root/<dir>``.
 
-    The Sphinx files a reader does not need (``_sources``, ``objects.inv``,
-    ``.buildinfo``) are left out. A ``public_doc_dir`` that is not built is skipped
+    The Sphinx files a reader does not need (`SPHINX_BUILD_FILES`: ``_sources``,
+    ``objects.inv``, ``.buildinfo``, ``.doctrees``) are left out. A ``public_doc_dir`` that is not built is skipped
     with a warning.
 
     Parameters
@@ -711,12 +735,7 @@ def copy_public_docs(env: BuildEnvironment, dest_root: Path) -> list[Path]:
         dest = dest_root / dir_name
         safe_empty_dir(dest)
         safe_copytree(help_src, dest, dirs_exist_ok=True)
-        for name in ("_sources", "objects.inv", ".buildinfo"):
-            p = dest / name
-            if p.is_dir():
-                safe_rmtree(p)
-            elif p.exists():
-                safe_unlink(p)
+        strip_sphinx_build_files(dest)
         written.append(dest)
     return written
 

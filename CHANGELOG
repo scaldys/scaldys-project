@@ -18,6 +18,10 @@
       wheel lost its templates, translations and data files; the frozen
       application, collected from the environment, did not show it. The
       compiled modules are now added to the project's entries.
+    - The shipped guides (``public_doc_dirs``) leave out Sphinx's ``.doctrees``
+      cache, which sphinx-build writes into the HTML folder: most of the size of
+      a guide (27 of 30 MB for an application with two guides). The copies of
+      the Windows and Linux builds strip the same files (``SPHINX_BUILD_FILES``).
 
 
 [0.38.0] - 2026-12-03

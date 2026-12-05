@@ -102,6 +102,8 @@ Controls which documentation units are distributed to end users.
        ``dist/portable/documentation/<name>/`` (alongside the portable package)
        and ``dist/documentation/<name>/`` (standalone documentation copy).
        These are the documentation units destined for end users of the program.
+       The copy leaves out what Sphinx needs only to build (``_sources/``,
+       ``objects.inv``, ``.buildinfo`` and the ``.doctrees/`` cache).
        An empty list means no documentation is distributed.
 
 **Example — distribute one unit to end users**

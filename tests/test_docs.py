@@ -249,3 +249,27 @@ def test_get_markdown_target_files_explicit_empty_list():
 
         targets = get_markdown_target_files(root)
         assert targets == []
+
+
+def test_strip_sphinx_build_files(tmp_path):
+    """A shipped guide keeps its pages, not Sphinx's build files (the .doctrees cache)."""
+    from scaldys_project.common.build import SPHINX_BUILD_FILES, strip_sphinx_build_files
+
+    for name in (
+        "index.html",
+        "_static/a.css",
+        "_sources/index.rst.txt",
+        "objects.inv",
+        ".buildinfo",
+        ".doctrees/index.doctree",
+        ".doctrees/environment.pickle",
+    ):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("x")
+    strip_sphinx_build_files(tmp_path)
+    assert sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*")) == [
+        "_static",
+        "_static/a.css",
+        "index.html",
+    ]
+    assert ".doctrees" in SPHINX_BUILD_FILES

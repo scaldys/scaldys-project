@@ -50,6 +50,7 @@ def make_app(root: Path, version: str = "1.2.0", linux: str = "") -> Path:
     _write(root / "build" / "manual" / "html" / "index.html", "<html></html>")
     _write(root / "build" / "manual" / "html" / "_sources" / "index.rst.txt", "x")
     _write(root / "build" / "manual" / "html" / "objects.inv", "x")
+    _write(root / "build" / "manual" / "html" / ".doctrees" / "index.doctree", "x")
     return root
 
 
@@ -139,6 +140,7 @@ def test_the_layout_of_the_archive(app):
         assert f"{top}/{name}" in members, name
     assert f"{top}/docs/manual/_sources" not in members
     assert f"{top}/docs/manual/objects.inv" not in members
+    assert not [m for m in members if m.startswith(f"{top}/docs/manual/.doctrees")]
     assert members[f"{top}/install.sh"].mode == 0o755
     assert members[f"{top}/bin/demo"].mode == 0o755
     assert members[f"{top}/bin/_internal/libfoo.cpython-313-x86_64-linux-gnu.so"].mode == 0o755

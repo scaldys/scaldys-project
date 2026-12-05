@@ -16,14 +16,17 @@ from pathlib import Path
 from typing import Any
 
 from scaldys_project.common.base import BaseBuilder
-from scaldys_project.common.build import BuildEnvironment, Compiler, build_internal_deps
+from scaldys_project.common.build import (
+    BuildEnvironment,
+    Compiler,
+    build_internal_deps,
+    strip_sphinx_build_files,
+)
 from scaldys_project.common.docs import DocEngine, DocumentationBuilder, _detect_engine
 from scaldys_project.common.utils import (
     safe_copy,
     safe_copytree,
     safe_empty_dir,
-    safe_rmtree,
-    safe_unlink,
 )
 
 logger = logging.getLogger(__name__)
@@ -403,12 +406,7 @@ class WindowsPackager:
                 dist_doc = dest_root.joinpath(dir_name)
                 safe_empty_dir(dist_doc)
                 safe_copytree(help_src, dist_doc, dirs_exist_ok=True)
-                for f in ["_sources", "objects.inv", ".buildinfo"]:
-                    p = dist_doc.joinpath(f)
-                    if p.is_dir():
-                        safe_rmtree(p)
-                    elif p.exists():
-                        safe_unlink(p)
+                strip_sphinx_build_files(dist_doc)
 
     def run_innosetup(self) -> None:
         """
@@ -562,12 +560,7 @@ class WindowsPackager:
             dist_doc = self.env.artifacts_dir_path.joinpath("documentation", dir_name)
             safe_empty_dir(dist_doc)
             safe_copytree(help_src, dist_doc, dirs_exist_ok=True)
-            for f in ["_sources", "objects.inv", ".buildinfo"]:
-                p = dist_doc.joinpath(f)
-                if p.is_dir():
-                    safe_rmtree(p)
-                elif p.exists():
-                    safe_unlink(p)
+            strip_sphinx_build_files(dist_doc)
             logger.info(
                 f"  [green]\u25ba[/green] Distributed documentation '{dir_name}' → '{dist_doc}'"
             )
