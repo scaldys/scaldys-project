@@ -2,12 +2,14 @@
 
 import logging
 import shutil
+import tomllib
 import zipfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 
+from scaldys_project.common.build import _staged_package_data
 from scaldys_project.common.config import load_config
 from scaldys_project.windows.builder import (
     Compiler,
@@ -249,6 +251,46 @@ def test_build_wheel_stages_member_pyproject(tmp_workspace):
     assert (staged / "licenses" / "THIRD_PARTY.txt").exists()
 
 
+_PACKAGE_DATA = (
+    "\n[tool.setuptools.package-data]\n"
+    '"wsapp" = ["py.typed", "templates/**/*"]\n'
+    '"wsapp.golden" = ["configs/*.json"]\n'
+)
+
+
+def test_staged_package_data_keeps_the_project_entries():
+    """The project's package data is kept; the compiled extensions are added to "*"."""
+    text = _staged_package_data({"wsapp": ["templates/**/*"], "*": ["*.txt", "*.so"]})
+    data = tomllib.loads(text)["tool"]["setuptools"]["package-data"]
+    assert data == {"wsapp": ["templates/**/*"], "*": ["*.txt", "*.so", "*.pyd"]}
+    assert tomllib.loads(_staged_package_data({}))["tool"]["setuptools"]["package-data"] == {
+        "*": ["*.pyd", "*.so"]
+    }
+
+
+def test_build_wheel_keeps_the_package_data(tmp_workspace):
+    """The staged pyproject keeps the member's package data (templates, data files)."""
+    app = tmp_workspace.app
+    pyproject = app / "pyproject.toml"
+    pyproject.write_text(pyproject.read_text() + _PACKAGE_DATA)
+    env = WindowsBuildEnvironment(app)
+    compiler = Compiler(env)
+    compiler.run_cython()
+
+    with (
+        patch("scaldys_project.windows.builder.shutil.which", return_value=FAKE_UV),
+        patch.object(env, "run_command", side_effect=_fake_uv_build(env)),
+    ):
+        compiler._build_wheel()
+
+    staged = tomllib.loads((env.src_compiled_dir_path / "pyproject.toml").read_text())
+    assert staged["tool"]["setuptools"]["package-data"] == {
+        "wsapp": ["py.typed", "templates/**/*"],
+        "wsapp.golden": ["configs/*.json"],
+        "*": ["*.pyd", "*.so"],
+    }
+
+
 # ---------------------------------------------------------------------------
 # Internal dependencies
 # ---------------------------------------------------------------------------
@@ -416,6 +458,35 @@ def test_real_uv_build_of_workspace_members(tmp_workspace):
         names = zf.namelist()
     assert "Requires-Dist: wslib>=0.1" in metadata
     assert "wsapp-0.2.0.dist-info/licenses/LICENSE" in names
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(shutil.which("uv") is None, reason="uv not on PATH")
+def test_real_uv_build_keeps_the_package_data(tmp_workspace):
+    """A real 'uv build' from build/compiled ships the member's package data."""
+    app = tmp_workspace.app
+    pyproject = app / "pyproject.toml"
+    pyproject.write_text(pyproject.read_text() + _PACKAGE_DATA)
+    src = app / "src" / "wsapp"
+    for name in ("py.typed", "templates/report/report.typ", "templates/report/i18n/en.toml"):
+        (src / name).parent.mkdir(parents=True, exist_ok=True)
+        (src / name).write_text("x\n")
+    (src / "golden" / "configs").mkdir(parents=True)
+    (src / "golden" / "__init__.py").write_text("")
+    (src / "golden" / "configs" / "a.json").write_text("{}\n")
+    with patch("importlib.metadata.distribution"):
+        builder = WindowsBuilder(app)
+        builder.compiler.run_cython()
+        wheel = builder.compiler._build_wheel()
+
+    with zipfile.ZipFile(wheel) as zf:
+        names = set(zf.namelist())
+    assert {
+        "wsapp/py.typed",
+        "wsapp/templates/report/report.typ",
+        "wsapp/templates/report/i18n/en.toml",
+        "wsapp/golden/configs/a.json",
+    } <= names
 
 
 def test_mock_env_without_internal_wheels_unchanged(tmp_path):

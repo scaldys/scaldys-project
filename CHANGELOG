@@ -8,6 +8,18 @@
     Docs       for any documentation changes
 
 
+[Unreleased]
+------------
+
+**Fixed**:
+    - The distribution wheel keeps the project's package data. The wheel build
+      replaced the ``[tool.setuptools.package-data]`` of the staged
+      ``pyproject.toml`` with the compiled modules (``*.pyd``, ``*.so``), so a
+      wheel lost its templates, translations and data files; the frozen
+      application, collected from the environment, did not show it. The
+      compiled modules are now added to the project's entries.
+
+
 [0.38.0] - 2026-12-03
 ---------------------
 

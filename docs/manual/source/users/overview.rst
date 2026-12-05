@@ -31,10 +31,12 @@ produces, in order:
      alongside the application.  Use this when your app must coexist with
      Quarto, Jupyter, or another tool that requires a real Python interpreter.
 
-   In all modes, a ``.pyd``-only distribution wheel is built from compiled
-   sources.  Optionally, selected modules are first compiled to native
-   ``.pyd`` extensions with Cython for performance or to avoid shipping
-   plain source code.
+   In all modes, a distribution wheel is built from the staged sources: the
+   compiled modules (``.pyd``/``.so``) in place of their ``.py`` files, and the
+   package data of the project's ``[tool.setuptools.package-data]``
+   (templates, translations, data files).  Optionally, selected modules are
+   first compiled to native ``.pyd`` extensions with Cython for performance or
+   to avoid shipping plain source code.
 
 3. **A Windows installer** (``pyinstaller`` and ``pyruntime`` modes) — an
    Inno Setup ``.exe`` that installs the application, the documentation,

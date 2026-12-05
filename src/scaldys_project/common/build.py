@@ -9,6 +9,7 @@ archive.
 """
 
 import importlib.machinery
+import json
 import logging
 import os
 import re
@@ -92,6 +93,37 @@ def _remove_toml_sections(text: str, *section_headers: str) -> str:
         if not skipping:
             out.append(line)
     return "".join(out)
+
+
+#: The compiled extensions, added to the package data of every staged wheel.
+_EXTENSION_PATTERNS = ("*.pyd", "*.so")
+
+
+def _staged_package_data(package_data: dict[str, list[str]]) -> str:
+    """
+    Return the ``[tool.setuptools.package-data]`` table of the staged ``pyproject.toml``.
+
+    The project's own entries are kept (templates, translations, data files: a wheel
+    without them is incomplete), and the compiled extensions are added to ``"*"``.
+
+    Parameters
+    ----------
+    package_data : dict of str to list of str
+        The project's ``[tool.setuptools.package-data]``, possibly empty.
+
+    Returns
+    -------
+    str
+        The TOML table, ending with a newline.
+    """
+    merged = {package: list(patterns) for package, patterns in package_data.items()}
+    merged["*"] = list(dict.fromkeys([*merged.get("*", []), *_EXTENSION_PATTERNS]))
+    lines = ["[tool.setuptools.package-data]"]
+    # A JSON string is a valid TOML basic string.
+    lines += [
+        f"{json.dumps(package)} = {json.dumps(patterns)}" for package, patterns in merged.items()
+    ]
+    return "\n".join(lines) + "\n"
 
 
 def compiled_sources(compiled_path: Path) -> set[str]:
@@ -547,13 +579,14 @@ class Compiler:
             "tool.uv.workspace",
             "tool.uv.index",
         )
+        # The package data of the project (templates, translations, data files) is
+        # kept: the compiled extensions are added to it, not put in its place.
+        package_data = _pyproject_meta.get("tool", {}).get("setuptools", {}).get("package-data", {})
         text = text.rstrip() + (
             "\n\n"
             "[tool.setuptools.packages.find]\n"
             f'include = ["{self.env.project_package_name}*"]\n'
-            "\n"
-            "[tool.setuptools.package-data]\n"
-            '"*" = ["*.pyd", "*.so"]\n'
+            "\n" + _staged_package_data(package_data)
         )
         dest_pyproject.write_text(text, encoding="utf-8")
 
