@@ -69,7 +69,7 @@ The wheel is placed directly in ``dist/``:
         myapp-1.2.3-cp313-cp313-win_amd64.whl
 
 In ``pyruntime`` mode the wheel is also staged into
-``artifacts/portable/wheels/`` so that Inno Setup can bundle it into the
+``artifacts/windows-x86_64/portable/wheels/`` so that Inno Setup can bundle it into the
 installer and ``setup_pyruntime.ps1`` can install it via
 ``uv pip install --find-links <wheels_dir>``.
 
@@ -183,16 +183,17 @@ Output
     dist/
         myapp-1.2.3-cp313-cp313-win_amd64.whl
     artifacts/
-        portable/
-            bin/
-                myapp.exe
-                python313.dll
-                _internal/         ← all imported packages and DLLs
-        installer/
-            setup.exe              ← built by the subsequent Inno Setup step
+        windows-x86_64/
+            portable/
+                bin/
+                    myapp.exe
+                    python313.dll
+                    _internal/         ← all imported packages and DLLs
+            installer/
+                setup.exe              ← built by the subsequent Inno Setup step
 
 The ``build windows`` command then copies launcher scripts and documentation
-into ``artifacts/portable/`` before invoking Inno Setup.
+into ``artifacts/windows-x86_64/portable/`` before invoking Inno Setup.
 
 Build directories
 -----------------
@@ -252,11 +253,11 @@ How it works
 
 1. Cython compilation (if configured) + binary wheel build (see above).
 2. ``setup_pyruntime.ps1``, ``uv.exe``, and ``.python-version`` are staged
-   into ``artifacts/portable/bin/``.
-3. The binary wheel is staged into ``artifacts/portable/wheels/`` so the
+   into ``artifacts/windows-x86_64/portable/bin/``.
+3. The binary wheel is staged into ``artifacts/windows-x86_64/portable/wheels/`` so the
    installer and setup script can find it.
 4. Launcher scripts, documentation, and examples are staged into
-   ``artifacts/portable/``.
+   ``artifacts/windows-x86_64/portable/``.
 5. Inno Setup is invoked with ``/DPyruntimeMode=1``.
 
 At install time, the Inno Setup script optionally runs
@@ -278,19 +279,20 @@ Output
     dist/
         myapp-1.2.3-cp313-cp313-win_amd64.whl
     artifacts/
-        portable/
-            bin/
-                setup_pyruntime.ps1
-                uv.exe
-                .python-version
-                myapp_commandline.bat   ← copied from script_dir
-                myapp_powershell.ps1
-            wheels/
-                myapp-1.2.3-cp313-cp313-win_amd64.whl
-            documentation/
-                <name>/
-        installer/
-            setup.exe
+        windows-x86_64/
+            portable/
+                bin/
+                    setup_pyruntime.ps1
+                    uv.exe
+                    .python-version
+                    myapp_commandline.bat   ← copied from script_dir
+                    myapp_powershell.ps1
+                wheels/
+                    myapp-1.2.3-cp313-cp313-win_amd64.whl
+                documentation/
+                    <name>/
+            installer/
+                setup.exe
 
 
 Mode 3: ``wheel_only``

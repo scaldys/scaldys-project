@@ -99,7 +99,7 @@ Controls which documentation units are distributed to end users.
      - ``[]``
      - List of subdirectory names under ``docs/`` whose built HTML output
        (``build/<name>/html/``) is copied into the distribution artefacts:
-       ``dist/portable/documentation/<name>/`` (alongside the portable package)
+       ``artifacts/windows-x86_64/portable/documentation/<name>/`` (alongside the portable package)
        and ``dist/documentation/<name>/`` (standalone documentation copy).
        These are the documentation units destined for end users of the program.
        The copy leaves out what Sphinx needs only to build (``_sources/``,
@@ -211,7 +211,7 @@ distribution options.
      - ``false``
      - *Only meaningful when* ``deployment_mode = "pyruntime"``.
        When ``true``, pre-builds a PythonRuntime virtual environment at
-       ``artifacts/pyruntime/`` and passes its path to Inno Setup as
+       ``artifacts/windows-x86_64/pyruntime/`` and passes its path to Inno Setup as
        ``/DPythonRuntimeDir``, enabling an offline installer that requires
        no internet access on the end-user's machine.  Requires
        ``.python-version`` at the project root (or workspace root) and

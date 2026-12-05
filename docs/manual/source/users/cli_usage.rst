@@ -386,7 +386,7 @@ sequence, with a Rich progress bar tracking overall progress:
 5. **Packaging** — mode-dependent:
 
    - ``pyinstaller`` / ``pyruntime`` — stages artefacts and runs Inno Setup
-     to produce a setup ``.exe`` in ``artifacts/installer/``.
+     to produce a setup ``.exe`` in ``artifacts/windows-x86_64/installer/``.
    - ``wheel_only`` — copies each ``public_doc_dirs`` entry from
      ``build/<name>/html/`` to ``artifacts/documentation/<name>/``.
 
@@ -484,21 +484,21 @@ and runs the corresponding distribution pipeline:
 
 ``pyinstaller`` mode
     1. Cython compilation (if ``compiled_modules`` is non-empty).
-    2. PyInstaller bundles the application into ``artifacts/portable/bin/``.
+    2. PyInstaller bundles the application into ``artifacts/windows-x86_64/portable/bin/``.
     3. Binary wheel built and placed in ``dist/``.
     4. Launcher scripts, documentation (from ``build/``), and examples are
-       staged into ``artifacts/portable/``.
-    5. Inno Setup produces a setup ``.exe`` in ``artifacts/installer/``.
+       staged into ``artifacts/windows-x86_64/portable/``.
+    5. Inno Setup produces a setup ``.exe`` in ``artifacts/windows-x86_64/installer/``.
 
 ``pyruntime`` mode
     1. Cython compilation (if ``compiled_modules`` is non-empty).
     2. Binary wheel built and placed in ``dist/``.
     3. Launcher scripts, documentation, examples, ``setup_pyruntime.ps1``,
-       ``uv.exe``, and the wheel are staged into ``artifacts/portable/``.
+       ``uv.exe``, and the wheel are staged into ``artifacts/windows-x86_64/portable/``.
     4. Optionally (``bundle_pyruntime = true``), a PythonRuntime venv is
-       pre-built at ``artifacts/pyruntime/`` with the project's own wheel
+       pre-built at ``artifacts/windows-x86_64/pyruntime/`` with the project's own wheel
        (and its dependencies) and ``pyyaml`` installed into it.
-    5. Inno Setup produces a setup ``.exe`` in ``artifacts/installer/``.
+    5. Inno Setup produces a setup ``.exe`` in ``artifacts/windows-x86_64/installer/``.
 
 ``wheel_only`` mode
     1. Cython compilation (if ``compiled_modules`` is non-empty).
@@ -513,7 +513,7 @@ member that depends on other workspace members first builds their wheels
 (each member once per command run) into ``build/internal_wheels/``.  In
 ``pyinstaller`` mode PyInstaller then bundles them (``--paths``,
 ``--collect-submodules``, ``--copy-metadata``, their ``packaging/hooks``);
-in ``pyruntime`` mode they are staged into ``artifacts/portable/wheels/``
+in ``pyruntime`` mode they are staged into ``artifacts/windows-x86_64/portable/wheels/``
 and the offline PythonRuntime install finds them with ``--find-links``.
 See :ref:`uv_workspaces`.
 

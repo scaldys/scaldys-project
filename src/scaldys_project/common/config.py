@@ -96,7 +96,7 @@ class WindowsConfig:
         Only meaningful when ``deployment_mode = "pyruntime"``.
 
         When ``True``, the packager uses the bundled ``uv.exe`` to pre-build the
-        ``PythonRuntime`` virtual environment at ``artifacts/pyruntime/`` and passes
+        ``PythonRuntime`` virtual environment at ``artifacts/windows-x86_64/pyruntime/`` and passes
         its path to Inno Setup via the ``/DPythonRuntimeDir`` preprocessor
         define.  The resulting ``setup.exe`` is an *offline* installer — no
         internet connection is needed at install time.

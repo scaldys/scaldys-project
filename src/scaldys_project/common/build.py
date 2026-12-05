@@ -180,6 +180,8 @@ class BuildEnvironment(BaseBuildEnvironment):
 
         self.src_compiled_dir_path = self.build_dir_path.joinpath("compiled")
         self.examples_dir_path = self.project_path.joinpath("examples")
+        # The portable tree of the platform: each platform sets its own folder
+        # (artifacts/windows-x86_64/portable, artifacts/linux-<arch>/portable).
         self.dist_exe_dir_path = self.artifacts_dir_path.joinpath("portable")
         self.dist_wheels_dir_path = self.dist_dir_path
         # Wheels of internal workspace dependencies, collected for the installer.
@@ -505,7 +507,7 @@ class Compiler:
 
         In ``pyinstaller`` mode this wheel is available for users who manage
         their own virtual environments.  In ``pyruntime`` mode the packager
-        additionally stages it into ``artifacts/portable/wheels/`` so that Inno
+        additionally stages it into the portable tree's ``wheels/`` so that Inno
         Setup includes it in the installer and ``setup_pyruntime.ps1`` can
         install it into the PythonRuntime via ``uv pip install --find-links``.
 

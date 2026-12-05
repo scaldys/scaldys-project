@@ -101,7 +101,7 @@ section, key by key, and ``[format]`` is read from the root file only.  See
     # documentation units destined for end users of the program.
     #
     # For each name listed, the builder copies:
-    #   build/<name>/html/  →  dist/portable/documentation/<name>/
+    #   build/<name>/html/  →  artifacts/windows-x86_64/portable/documentation/<name>/
     #   build/<name>/html/  →  dist/documentation/<name>/
     #
     # The first tree is picked up by the Inno Setup script and bundled inside
@@ -177,7 +177,7 @@ section, key by key, and ``[format]`` is read from the root file only.  See
     #
     # "pyinstaller"
     #   PyInstaller bundles the application into a self-contained executable
-    #   directory (dist/portable/bin/).  Inno Setup wraps it into a setup .exe.
+    #   directory (artifacts/windows-x86_64/portable/bin/).  Inno Setup wraps it into a setup .exe.
     #   No Python installation is required on the end-user's machine.
     #
     # "pyruntime"
@@ -209,7 +209,7 @@ section, key by key, and ``[format]`` is read from the root file only.  See
     #
     # true            — OFFLINE mode
     #   A complete PythonRuntime virtual environment is pre-built at
-    #   artifacts/pyruntime/ during the build itself (using uv).  Its path is then
+    #   artifacts/windows-x86_64/pyruntime/ during the build itself (using uv).  Its path is then
     #   passed to Inno Setup via the /DPythonRuntimeDir preprocessor define,
     #   and the entire environment is embedded inside setup.exe.
     #   No internet access is needed on the end-user's machine at install time.

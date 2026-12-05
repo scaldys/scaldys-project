@@ -43,7 +43,7 @@ produces, in order:
    launcher scripts, and example files; adds Start Menu and Desktop
    shortcuts; and handles uninstallation cleanly.
 
-The end result is an ``artifacts/installer/`` folder containing a single
+The end result is an ``artifacts/windows-x86_64/installer/`` folder containing a single
 ``setup.exe`` that you can ship directly to users, and a ``dist/``
 folder with the distribution wheel.
 
@@ -77,15 +77,16 @@ The build pipeline at a glance
                                        │   myapp-1.2.3-...win_amd64.whl │
                                        └──────────────────────────────┘
                                        ┌──────────────────────────────┐
-                                       │ artifacts/portable/ (Mode 1&2)│
-                                       │   bin/  ...  documentation/  │
+                                       │ artifacts/windows-x86_64/    │
+                                       │   portable/ (Mode 1&2)       │
+                                       │     bin/ ... documentation/  │
                                        └──────────────┬───────────────┘
     ┌──────────────────┐  Inno Setup  (Mode 1 & 2)   │
     │ packaging/       │ ────────────────────────────▶
     │ windows/         │
     │   myapp.iss      │               ┌────────────────────────────┐
-    └──────────────────┘               │ artifacts/installer/       │
-                                       │   setup.exe                │
+    └──────────────────┘               │ artifacts/windows-x86_64/  │
+                                       │   installer/setup.exe      │
                                        └────────────────────────────┘
 
 Getting started quickly with scaldys-template

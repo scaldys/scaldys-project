@@ -15,7 +15,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from scaldys_project.common.base import BaseBuilder
+from scaldys_project.common.base import WINDOWS_ARTIFACTS_DIR, BaseBuilder
 from scaldys_project.common.build import (
     BuildEnvironment,
     Compiler,
@@ -68,7 +68,13 @@ class WindowsBuildEnvironment(BuildEnvironment):
         self.script_dir_path = (self.project_path / self.config.windows.script_dir).resolve()
         self.win32_icon_file_path = self.script_dir_path.joinpath(f"{self.project_name}.ico")
 
-        self.dist_setup_dir_path = self.artifacts_dir_path.joinpath("installer")
+        # Everything of Windows under artifacts/windows-x86_64/, as Linux has
+        # artifacts/linux-<arch>/: the portable tree, the installer and the
+        # PythonRuntime. artifacts/documentation/ is shared by the platforms.
+        self.windows_artifacts_dir_path = self.artifacts_dir_path / WINDOWS_ARTIFACTS_DIR
+        self.dist_exe_dir_path = self.windows_artifacts_dir_path / "portable"
+        self.dist_setup_dir_path = self.windows_artifacts_dir_path / "installer"
+        self.pyruntime_dir_path = self.windows_artifacts_dir_path / "pyruntime"
 
     @property
     def icon_file_path(self) -> Path | None:
@@ -322,7 +328,7 @@ class WindowsPackager:
 
         Includes batch scripts, PowerShell scripts, and help files.
         In ``pyruntime`` mode also stages the PythonRuntime setup files and
-        copies the built wheel into ``dist/portable/wheels/`` so that Inno
+        copies the built wheel into the portable tree's ``wheels/`` so that Inno
         Setup can include it in the installer.
         """
         logger.info("[bold]Copying extra files for Windows...[/bold]")
@@ -371,7 +377,7 @@ class WindowsPackager:
                     "uv to be installed on the end-user's machine."
                 )
 
-            # Stage the built wheel into dist/portable/wheels/ so that the ISS
+            # Stage the built wheel into the portable tree's wheels/ so that the ISS
             # script can bundle it in the installer.  The wheel is always built
             # first by Compiler._build_wheel() into dist/.
             src_wheels = self.env.dist_wheels_dir_path
@@ -452,7 +458,7 @@ class WindowsPackager:
             # Offline mode: if a pre-built PythonRuntime environment exists,
             # tell Inno Setup where to find it so it can be bundled into the
             # installer without an internet download at install time.
-            pyruntime_dir = self.env.artifacts_dir_path / "pyruntime"
+            pyruntime_dir = self.env.pyruntime_dir_path
             if pyruntime_dir.is_dir():
                 cmd.append(f"/DPythonRuntimeDir={pyruntime_dir}")
                 logger.info(f"  Offline mode: PythonRuntime bundled from '{pyruntime_dir}'")
@@ -468,7 +474,7 @@ class WindowsPackager:
         Uses the ``uv`` tool (must be on PATH) to:
 
         1. Download the Python version declared in ``.python-version``.
-        2. Create a virtual environment at ``artifacts/pyruntime/``.
+        2. Create a virtual environment at ``artifacts/windows-x86_64/pyruntime/``.
         3. Install the project's own binary wheel (resolved from ``dist/`` by
            its ``[project] name``) and ``pyyaml``, with all their dependencies.
 
@@ -491,7 +497,7 @@ class WindowsPackager:
             )
 
         python_version = self.env.python_version_file_path.read_text().strip()
-        pyruntime_dir = self.env.artifacts_dir_path / "pyruntime"
+        pyruntime_dir = self.env.pyruntime_dir_path
         safe_empty_dir(pyruntime_dir)
 
         logger.info("[bold]Pre-building PythonRuntime environment (offline installer)...[/bold]")
@@ -772,8 +778,9 @@ class WindowsBuilder(BaseBuilder):
 
         What this produces depends on ``deployment_mode``:
 
-        - ``pyinstaller`` / ``pyruntime`` — assembles ``artifacts/portable/`` and
-          produces ``artifacts/installer/setup.exe`` via Inno Setup.
+        - ``pyinstaller`` / ``pyruntime`` — assembles
+          ``artifacts/windows-x86_64/portable/`` and produces
+          ``artifacts/windows-x86_64/installer/setup.exe`` via Inno Setup.
         - ``wheel_only`` — no-op; logs a message and returns immediately.
         """
         self.packager.build()

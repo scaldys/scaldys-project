@@ -118,7 +118,7 @@ Examples directory
 
 If an ``examples/`` directory exists in the project root,
 ``scaldys-project build windows`` copies its contents to
-``artifacts/portable/examples/`` so the examples are included in the Windows
+``artifacts/windows-x86_64/portable/examples/`` so the examples are included in the Windows
 installer.  This directory is entirely optional.
 
 Tests directory
@@ -164,51 +164,56 @@ or ``clean windows``).
 ``artifacts/`` — all other build outputs
 ------------------------------------------
 
-``artifacts/`` holds every non-wheel output.  Its contents depend on the
-active ``deployment_mode``.
+``artifacts/`` holds every non-wheel output, one folder per platform:
+``windows-x86_64/`` (the portable tree, the installer, the PythonRuntime) and
+``linux-<arch>/`` (the portable tree and the archive).  Only ``documentation/``
+is shared.
+The contents depend on the active ``deployment_mode``.
 
 **Mode 1: ``pyinstaller``**
 
 .. code-block:: text
 
     artifacts/
-        portable/
-            bin/                ← executable + libraries (from PyInstaller)
-                myapp.exe
-                python313.dll
-                _internal/
-                myapp_commandline.bat
-                myapp_powershell.ps1
-            documentation/
-                <name>/         ← one per entry in public_doc_dirs
-            examples/           ← example files (if examples/ exists)
+        windows-x86_64/
+            portable/
+                bin/                ← executable + libraries (from PyInstaller)
+                    myapp.exe
+                    python313.dll
+                    _internal/
+                    myapp_commandline.bat
+                    myapp_powershell.ps1
+                documentation/
+                    <name>/         ← one per entry in public_doc_dirs
+                examples/           ← example files (if examples/ exists)
+            installer/
+                setup.exe           ← Windows installer (from Inno Setup)
         documentation/
             <name>/             ← standalone docs copy, one per public_doc_dirs
-        installer/
-            setup.exe           ← Windows installer (from Inno Setup)
 
 **Mode 2: ``pyruntime``**
 
 .. code-block:: text
 
     artifacts/
-        portable/
-            bin/
-                myapp_commandline.bat
-                myapp_powershell.ps1
-                setup_pyruntime.ps1
-                uv.exe
-                .python-version
-            wheels/
-                myapp-1.2.3-cp313-cp313-win_amd64.whl
-            documentation/
-                <name>/
-            examples/
+        windows-x86_64/
+            portable/
+                bin/
+                    myapp_commandline.bat
+                    myapp_powershell.ps1
+                    setup_pyruntime.ps1
+                    uv.exe
+                    .python-version
+                wheels/
+                    myapp-1.2.3-cp313-cp313-win_amd64.whl
+                documentation/
+                    <name>/
+                examples/
+            pyruntime/              ← pre-built venv (offline mode only, bundle_pyruntime=true)
+            installer/
+                setup.exe
         documentation/
             <name>/
-        pyruntime/              ← pre-built venv (offline mode only, bundle_pyruntime=true)
-        installer/
-            setup.exe
 
 **Mode 3: ``wheel_only``**
 
@@ -229,9 +234,9 @@ The build steps consume each other's output:
                               ↓
     [build windows]  →  Cython compilation → build/compiled/
                      →  wheel → dist/
-                     →  Mode 1: PyInstaller → artifacts/portable/bin/
-                     →  Mode 1/2: stages launchers, docs, examples into artifacts/portable/
-                     →  Mode 1/2: Inno Setup → artifacts/installer/setup.exe
+                     →  Mode 1: PyInstaller → artifacts/windows-x86_64/portable/bin/
+                     →  Mode 1/2: stages launchers, docs, examples into artifacts/windows-x86_64/portable/
+                     →  Mode 1/2: Inno Setup → artifacts/windows-x86_64/installer/setup.exe
 
 Running ``build all`` executes documentation and Windows distribution in
 the correct sequence automatically.  Use ``build windows`` when the

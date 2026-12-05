@@ -120,7 +120,7 @@ The exact output locations depend on ``deployment_mode``:
 ``pyinstaller`` / ``pyruntime`` mode
     Each listed name is copied from ``build/<name>/html/`` into two locations:
 
-    - ``artifacts/portable/documentation/<name>/`` — bundled inside the portable
+    - ``artifacts/windows-x86_64/portable/documentation/<name>/`` — bundled inside the portable
       package and picked up by the Inno Setup installer.
     - ``artifacts/documentation/<name>/`` — a standalone documentation-only copy.
 
@@ -162,7 +162,7 @@ contains:
 
 In ``pyinstaller`` / ``pyruntime`` mode::
 
-    artifacts/portable/documentation/manual/   ← bundled in the portable package
+    artifacts/windows-x86_64/portable/documentation/manual/   ← bundled in the portable package
     artifacts/documentation/manual/            ← standalone docs-only copy
 
 In ``wheel_only`` mode::

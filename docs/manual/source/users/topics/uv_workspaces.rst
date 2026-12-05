@@ -222,7 +222,7 @@ What happens next depends on the app's deployment mode:
 
 ``pyruntime``
     The internal wheels are copied next to the app wheel in
-    ``artifacts/portable/wheels/``.  In offline mode
+    ``artifacts/windows-x86_64/portable/wheels/``.  In offline mode
     (``bundle_pyruntime = true``) the PythonRuntime install adds
     ``--find-links build/internal_wheels``.  In online mode the app's
     ``setup_pyruntime.ps1`` must install from the bundled ``wheels/`` folder

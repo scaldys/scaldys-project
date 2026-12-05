@@ -98,7 +98,7 @@ preprocessor conditionals:
 Launcher scripts
 ----------------
 
-Launcher scripts are copied into ``artifacts/portable/bin/`` so they are included
+Launcher scripts are copied into ``artifacts/windows-x86_64/portable/bin/`` so they are included
 in the installer.  They must auto-detect the deployment mode at run time,
 since a single ``.iss`` supports both ``pyinstaller`` and ``pyruntime``
 modes.
@@ -162,26 +162,26 @@ The installer step performs the following actions in sequence, depending on
 the active ``deployment_mode``:
 
 1. **Copy launcher scripts** — ``.bat`` and ``.ps1`` files from
-   ``[windows] script_dir`` are copied to ``artifacts/portable/bin/``.
+   ``[windows] script_dir`` are copied to ``artifacts/windows-x86_64/portable/bin/``.
 
 2. **Copy documentation** — for each directory listed in ``[docs] public_doc_dirs``
    in ``scaldys-project.toml``, the HTML output (from ``build/<name>/html/``) is
-   copied to both ``artifacts/portable/documentation/<name>/`` (bundled with
+   copied to both ``artifacts/windows-x86_64/portable/documentation/<name>/`` (bundled with
    the portable package) and ``artifacts/documentation/<name>/`` (standalone
    docs only).
 
 3. **Copy examples** (optional) — if an ``examples/`` directory exists in
-   the project root, it is copied to ``artifacts/portable/examples/``.
+   the project root, it is copied to ``artifacts/windows-x86_64/portable/examples/``.
 
 4. **Stage PythonRuntime files** (``pyruntime`` mode only) — copies
    ``setup_pyruntime.ps1``, ``uv.exe``, and ``.python-version`` into
-   ``artifacts/portable/bin/``, and stages the binary wheel into
-   ``artifacts/portable/wheels/``.
+   ``artifacts/windows-x86_64/portable/bin/``, and stages the binary wheel into
+   ``artifacts/windows-x86_64/portable/wheels/``.
 
 5. **Build PythonRuntime** (``pyruntime`` mode, offline sub-mode only) — if
    ``[windows] bundle_pyruntime = true`` is set in ``scaldys-project.toml``,
    ``scaldys-project`` pre-builds a ``uv``-managed Python virtual environment
-   at ``artifacts/pyruntime/`` containing all runtime dependencies.  See
+   at ``artifacts/windows-x86_64/pyruntime/`` containing all runtime dependencies.  See
    `Online and offline installer modes`_ below.
 
 6. **Run Inno Setup** — ``ISCC.exe`` is invoked with the ``.iss`` script,
@@ -230,7 +230,7 @@ They control how the Python runtime environment is delivered to end users.
        project root (a uv workspace member falls back to the workspace
        root's file).
     2. Installs that Python version via ``uv python install``.
-    3. Creates a virtual environment at ``artifacts/pyruntime/`` and installs
+    3. Creates a virtual environment at ``artifacts/windows-x86_64/pyruntime/`` and installs
        the project's binary wheel (from ``dist/``, looked up by the
        ``[project] name`` in ``pyproject.toml``) with all its dependencies,
        plus ``pyyaml``.
@@ -263,8 +263,9 @@ Output location
 .. code-block:: text
 
     artifacts/
-        installer/
-            setup.exe   ← Windows installer (from Inno Setup)
+        windows-x86_64/
+            installer/
+                setup.exe   ← Windows installer (from Inno Setup)
 
 The output filename and location are controlled by the ``[Setup]``
 section of your ``.iss`` script.

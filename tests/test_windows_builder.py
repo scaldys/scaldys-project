@@ -28,6 +28,7 @@ def _mock_env(tmp_path: Path) -> MagicMock:
     env.requirement = "my-app"  # with [app] bundle_extras: "my-app[a,b]"
     env.python_version_file_path = tmp_path / ".python-version"
     env.artifacts_dir_path = tmp_path / "artifacts"
+    env.pyruntime_dir_path = tmp_path / "artifacts" / "windows-x86_64" / "pyruntime"
     env.dist_wheels_dir_path = tmp_path / "dist"
     return env
 
@@ -39,7 +40,7 @@ def test_build_pyruntime_installs_project_wheel(tmp_path):
         Packager(env)._build_pyruntime()
 
     cmd = _install_cmd(env.run_command)
-    python_exe = tmp_path / "artifacts" / "pyruntime" / "Scripts" / "python.exe"
+    python_exe = tmp_path / "artifacts" / "windows-x86_64" / "pyruntime" / "Scripts" / "python.exe"
     assert cmd[:3] == [FAKE_UV, "pip", "install"]
     assert cmd[cmd.index("--python") + 1] == str(python_exe)
     assert cmd[cmd.index("--find-links") + 1] == str(tmp_path / "dist")
@@ -90,7 +91,7 @@ def test_build_pyruntime_uses_name_from_pyproject(tmp_path):
     ):
         Packager(env)._build_pyruntime()
 
-    pyruntime_dir = env.project_path / "artifacts" / "pyruntime"
+    pyruntime_dir = env.project_path / "artifacts" / "windows-x86_64" / "pyruntime"
     commands = [c.args[0] for c in run_command.call_args_list]
     assert commands == [
         [FAKE_UV, "python", "install", "3.13"],
@@ -140,8 +141,15 @@ def _setup_mock_project(tmp_path: Path):
     (tmp_path / "dist" / "my_app-1.0.0-cp313-cp313-win_amd64.whl").write_text(
         "whl", encoding="utf-8"
     )
-    (tmp_path / "artifacts").mkdir(parents=True)
-    (tmp_path / "artifacts" / "setup.exe").write_text("exe", encoding="utf-8")
+    for name in (
+        "windows-x86_64/installer/setup.exe",
+        "linux-x86_64/my-app-1.0.0-linux-x86_64.tar.gz",
+        "documentation/manual/index.html",
+        "installer/setup.exe",
+        "portable/bin/my-app.exe",
+    ):
+        (tmp_path / "artifacts" / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / "artifacts" / name).write_text("x", encoding="utf-8")
     (tmp_path / "src" / "my_app").mkdir(parents=True)
     (tmp_path / "src" / "my_app" / "mod.c").write_text("c source", encoding="utf-8")
 
@@ -163,12 +171,12 @@ def test_clean_docs(tmp_path):
     assert (tmp_path / "build" / "pyinstaller" / "out.txt").exists()
     assert (tmp_path / "build" / "app.spec").exists()
     assert (tmp_path / "dist" / "my_app-1.0.0-cp313-cp313-win_amd64.whl").exists()
-    assert (tmp_path / "artifacts" / "setup.exe").exists()
+    assert (tmp_path / "artifacts" / "windows-x86_64" / "installer" / "setup.exe").exists()
     assert (tmp_path / "src" / "my_app" / "mod.c").exists()
 
 
 def test_clean_windows(tmp_path):
-    """clean_windows empties compiled, dist, artifacts and removes .c files, preserving docs."""
+    """clean_windows empties compiled, dist, the Windows artifacts and .c files; Linux and docs stay."""
     _setup_mock_project(tmp_path)
     from scaldys_project.windows.builder import WindowsBuilder
 
@@ -184,8 +192,14 @@ def test_clean_windows(tmp_path):
     assert not (tmp_path / "build" / "pyinstaller" / "out.txt").exists()
     assert not (tmp_path / "build" / "app.spec").exists()
     assert not (tmp_path / "dist" / "my_app-1.0.0-cp313-cp313-win_amd64.whl").exists()
-    assert not (tmp_path / "artifacts" / "setup.exe").exists()
+    assert not (tmp_path / "artifacts" / "windows-x86_64" / "installer" / "setup.exe").exists()
     assert not (tmp_path / "src" / "my_app" / "mod.c").exists()
+    # The layout before 0.40 is removed
+    assert not (tmp_path / "artifacts" / "installer").exists()
+    assert not (tmp_path / "artifacts" / "portable").exists()
+    # Linux and the shared documentation stay
+    assert (tmp_path / "artifacts" / "linux-x86_64" / "my-app-1.0.0-linux-x86_64.tar.gz").exists()
+    assert (tmp_path / "artifacts" / "documentation" / "manual" / "index.html").exists()
 
 
 def test_clean_all(tmp_path):
@@ -203,5 +217,19 @@ def test_clean_all(tmp_path):
     assert not (tmp_path / "build" / "pyinstaller" / "out.txt").exists()
     assert not (tmp_path / "build" / "app.spec").exists()
     assert not (tmp_path / "dist" / "my_app-1.0.0-cp313-cp313-win_amd64.whl").exists()
-    assert not (tmp_path / "artifacts" / "setup.exe").exists()
+    assert not (tmp_path / "artifacts" / "windows-x86_64").exists()
+    assert not (tmp_path / "artifacts" / "linux-x86_64").exists()
     assert not (tmp_path / "src" / "my_app" / "mod.c").exists()
+
+
+def test_windows_artifacts_have_a_folder_of_their_own(tmp_path):
+    """Windows builds under artifacts/windows-x86_64/, as Linux under linux-<arch>/."""
+    _setup_mock_project(tmp_path)
+    from scaldys_project.windows.builder import WindowsBuildEnvironment
+
+    env = WindowsBuildEnvironment(tmp_path)
+    windows = tmp_path / "artifacts" / "windows-x86_64"
+    assert env.windows_artifacts_dir_path == windows
+    assert env.dist_exe_dir_path == windows / "portable"
+    assert env.dist_setup_dir_path == windows / "installer"
+    assert env.pyruntime_dir_path == windows / "pyruntime"

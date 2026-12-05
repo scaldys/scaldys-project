@@ -8,6 +8,20 @@
     Docs       for any documentation changes
 
 
+[Unreleased]
+------------
+
+**Changed**:
+    - The Windows artifacts have a folder of their own, as those of Linux:
+      ``artifacts/windows-x86_64/`` holds ``portable/``, ``installer/``
+      (``setup.exe``) and ``pyruntime/``, which were directly under
+      ``artifacts/``. ``artifacts/documentation/`` stays shared by the
+      platforms. A Windows clean empties ``artifacts/windows-x86_64/`` only, not
+      the Linux archives, and removes the folders of the old layout. Scripts
+      that look for ``artifacts/installer/setup.exe`` or
+      ``artifacts/portable/bin/`` must use the new paths; the ``.iss`` files
+      need no change (Inno Setup gets ``/DSourceDir`` and ``/O``).
+
 [0.39.0] - 2026-12-05
 ---------------------
 

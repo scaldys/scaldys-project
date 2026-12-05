@@ -158,8 +158,9 @@ A Rich progress bar tracks each stage. Output artefacts land in:
     dist/
         myapp-1.2.3-...whl    ← distribution wheel
     artifacts/
-        portable/             ← staged distribution tree (pyinstaller/pyruntime modes)
-        installer/            ← generated Windows installer (pyinstaller/pyruntime modes)
+        windows-x86_64/
+            portable/             ← staged distribution tree (pyinstaller/pyruntime modes)
+            installer/            ← generated Windows installer (pyinstaller/pyruntime modes)
         documentation/        ← standalone docs copy (if public_doc_dirs is set)
 
 Step 5 — Run individual stages

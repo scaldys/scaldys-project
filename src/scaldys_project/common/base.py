@@ -9,10 +9,19 @@ from subprocess import CalledProcessError, run
 from typing import Any
 
 from scaldys_project.common.config import BuildConfig, load_config
-from scaldys_project.common.utils import safe_empty_dir, safe_unlink
+from scaldys_project.common.utils import safe_empty_dir, safe_rmtree, safe_unlink
 from scaldys_project.common.workspace import Member, Workspace, find_workspace
 
 logger = logging.getLogger(__name__)
+
+#: The folder of the Windows builds under ``artifacts/``, as ``linux-<arch>`` is for
+#: Linux: ``portable/``, ``installer/`` and ``pyruntime/``. Only
+#: ``artifacts/documentation/`` is shared by the platforms.
+WINDOWS_ARTIFACTS_DIR = "windows-x86_64"
+
+#: The Windows folders of ``artifacts/`` before ``WINDOWS_ARTIFACTS_DIR`` (up to
+#: 0.39): a Windows clean removes them, so an upgraded project keeps no stale copy.
+LEGACY_WINDOWS_ARTIFACTS = ("portable", "installer", "pyruntime")
 
 
 class BaseBuildEnvironment:
@@ -248,11 +257,17 @@ class BaseBuilder:
             for spec_file in self.env.build_dir_path.glob("*.spec"):
                 safe_unlink(spec_file)
 
-        target_dirs = [self.env.dist_dir_path, self.env.artifacts_dir_path]
+        # The Windows artifacts only: those of Linux and the shared documentation stay.
+        target_dirs = [self.env.dist_dir_path, self.env.artifacts_dir_path / WINDOWS_ARTIFACTS_DIR]
         for path in target_dirs:
             if path.exists():
                 logger.info(f"  [green]\u25ba[/green] Cleaning directory '{path}'")
                 safe_empty_dir(path)
+        for name in LEGACY_WINDOWS_ARTIFACTS:
+            legacy = self.env.artifacts_dir_path / name
+            if legacy.is_dir():
+                logger.info(f"  [green]\u25ba[/green] Removing '{legacy}' (the layout before 0.40)")
+                safe_rmtree(legacy)
 
         for c_file in self.env.src_dir_path.rglob("*.c"):
             safe_unlink(c_file)
