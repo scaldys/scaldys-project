@@ -212,3 +212,41 @@ def test_unknown_platform():
 
     with pytest.raises(ValueError, match="macos"):
         BuildConfig().platform("macos")
+
+
+_ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_the_reference_file_documents_every_setting():
+    """scaldys-project.toml, the manual's full reference, names every section and key."""
+    import dataclasses
+    import re
+
+    from scaldys_project.common.config import BuildConfig
+
+    text = (_ROOT / "scaldys-project.toml").read_text(encoding="utf-8")
+    for section in dataclasses.fields(BuildConfig):
+        assert re.search(rf"^(# )?\[{section.name}\]$", text, re.MULTILINE), section.name
+        for key in dataclasses.fields(section.type):  # type: ignore[arg-type]
+            assert re.search(rf"^(# )?{key.name} = ", text, re.MULTILINE), (
+                f"[{section.name}] {key.name}"
+            )
+
+
+def test_the_reference_file_keeps_the_defaults_of_scaldys_project():
+    """The reference file is scaldys-project's own: it configures nothing beyond the defaults."""
+    from scaldys_project.common.config import BuildConfig, FormatConfig
+
+    expected = BuildConfig(format=FormatConfig(markdown_targets=["README.md"]))
+    assert load_config(_ROOT) == expected
+
+
+def test_the_manual_includes_the_reference_file():
+    """The manual includes scaldys-project.toml rather than a copy that would drift."""
+    page = _ROOT / "docs/manual/source/users/topics/scaldys_project_toml_reference.rst"
+    text = page.read_text(encoding="utf-8")
+    assert ".. literalinclude:: ../../../../../scaldys-project.toml" in text
+    assert (page.parent / "../../../../../scaldys-project.toml").resolve() == (
+        _ROOT / "scaldys-project.toml"
+    )
+    assert ".. code-block:: toml" not in text

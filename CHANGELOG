@@ -28,6 +28,16 @@
       removes the guides that ``build docs`` made before. ``clean windows``
       removes only the Windows wheels from ``dist/``.
 
+**Docs**:
+    - The manual's full reference of ``scaldys-project.toml`` includes
+      scaldys-project's own ``scaldys-project.toml`` instead of a copy of it: the
+      two had drifted apart. The file now documents every setting: ``[app]``,
+      ``[linux]`` and ``[windows] exe_name`` were missing, and it showed
+      commands that do not exist (``build windows installer``), the old
+      ``artifacts/`` layout and ``dist/wheels/``. A test checks that it names every
+      section and key of the configuration and that the manual includes it.
+
+
 [0.39.0] - 2026-12-05
 ---------------------
 

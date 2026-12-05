@@ -1,12 +1,15 @@
 # scaldys-project.toml — scaldys-project project configuration
 #
 # This file is read by scaldys-project at build time.  Every setting has a
-# default, so the file is entirely optional.  It is provided here with all
-# available options documented so that the complete configuration surface is
-# visible without consulting the manual.
+# default, so the file is entirely optional.  It lists every available option,
+# documented, so that the complete configuration surface is visible without
+# consulting the manual; the manual's "Full Reference" page includes this file.
 #
 # Options that are not applicable to *this* project (scaldys-project itself)
 # are shown but commented out, with a note explaining why they are inactive.
+# Place the file alongside pyproject.toml.  In a uv workspace, a file at the
+# workspace root gives defaults that each member's file overrides, section by
+# section, key by key ([format] is read from the root file only).
 #
 # Reference: docs/manual/source/users/topics/configuration.rst
 # ──────────────────────────────────────────────────────────────────────────
@@ -16,13 +19,13 @@
 # [cython] — Cython compilation settings
 # ══════════════════════════════════════════════════════════════════════════════
 #
-# Controls whether selected Python modules are compiled to native Windows
-# extension (.pyd) files before PyInstaller bundles the application.
+# Controls whether selected Python modules are compiled to native extension
+# modules (.pyd on Windows, .so on Linux) before the application is packaged.
 # Cython compilation serves two purposes:
 #
 #   1. Performance  — tight inner loops and numerical code can be 2–10× faster
 #                     than the equivalent pure-Python bytecode.
-#   2. Obfuscation  — compiled .pyd files do not expose Python source, making
+#   2. Obfuscation  — compiled modules do not expose Python source, making
 #                     proprietary algorithms harder to reverse-engineer.
 #
 # If the [cython] section is omitted entirely, all defaults below apply and
@@ -34,9 +37,11 @@
 #
 # A list of fully-qualified, dotted module paths to compile with Cython.
 # Each entry must resolve to a .py file under `source_root`.  The builder
-# runs cythonize() on each listed module, produces a .pyd extension, and
+# runs cythonize() on each listed module, produces an extension module, and
 # stages everything (compiled and uncompiled alike) under build/compiled/
-# before handing the tree to PyInstaller.
+# before the wheel and the application are built from it.
+#
+# NOTE: Compiled modules must not use match/case (PEP 634) syntax.
 #
 # Example:
 #   compiled_modules = [
@@ -66,7 +71,7 @@ source_root = "src"
 # ══════════════════════════════════════════════════════════════════════════════
 #
 # Controls which documentation units are processed by `build docs` and
-# which of those are distributed alongside the Windows application.
+# which of those are distributed alongside the application.
 #
 # A "documentation unit" is a subdirectory of docs/ that contains its own
 # Sphinx source tree (i.e. a source/conf.py file), for example:
@@ -79,29 +84,60 @@ source_root = "src"
 
 # public_doc_dirs
 #
-# A list of subdirectory names under docs/ whose built HTML output is copied
-# into the distribution artefacts after a successful `build windows installer`
-# (or `build windows all`) run.  These are the documentation units destined
-# for end users of the program.
+# A list of subdirectory names under docs/ whose built HTML output is shipped
+# with the application by `build windows`, `build linux`, `build platforms`
+# or `build all`.  These are the documentation units destined for end users
+# of the program.
 #
 # For each name listed, the builder copies:
-#   build/<name>/html/  →  artifacts/portable/documentation/<name>/
+#   build/<name>/html/  →  artifacts/windows-x86_64/portable/documentation/<name>/
+#   build/<name>/html/  →  docs/<name>/ of each Linux archive
 #   build/<name>/html/  →  artifacts/documentation/<name>/
 #
-# That tree is then picked up by the Inno Setup script and bundled inside
+# The portable tree is picked up by the Inno Setup script and bundled inside
 # the Windows setup.exe, making the documentation available to end-users
-# offline after installation.  An empty list builds all documentation units
-# but ships none of them with the installer.
+# offline after installation.  artifacts/documentation/ is a standalone copy,
+# shared by the platforms, that can be distributed on its own.  An empty list
+# builds all documentation units but ships none of them.
 #
 # Example:
 #   public_doc_dirs = ["user_guide"]
 #
-# Default: [] — no documentation is distributed with the installer.
+# Default: [] — no documentation is distributed with the application.
 #
 # Not applicable to scaldys-project: this project is distributed via PyPI,
-# not as a Windows end-user installer, so no docs are ever bundled into
-# dist artefacts.
+# not as an end-user application, so no docs are ever bundled into
+# its artefacts.
 public_doc_dirs = []
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# [app] — Platform-neutral application settings
+# ══════════════════════════════════════════════════════════════════════════════
+#
+# deployment_mode, bundle_pyruntime and exe_name for every platform: they are
+# described under [windows] below.  A key of [windows] or [linux] wins over
+# the same key here; a project with only [windows] behaves as if [app] were
+# absent.
+#
+# If the [app] section is omitted entirely, [windows] and [linux] apply alone.
+#
+# Not applicable to scaldys-project: it is not packaged as an application.
+
+# [app]
+# deployment_mode = "pyinstaller"
+# bundle_pyruntime = false
+# exe_name = "myapp"
+
+# bundle_extras
+#
+# Extras of the project that the application bundles: the workspace members
+# they need are frozen with it, and pyruntime mode installs
+# "<name>[<extras>]".
+#
+# Default: [] — the dependencies only.
+#
+# bundle_extras = ["report", "demos"]
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -112,15 +148,20 @@ public_doc_dirs = []
 # which deployment mode is used, and whether the installer targets offline or
 # online deployment.
 #
-# This section is consumed by `build windows installer` and `build windows all`.
-# It expects the following files to exist inside script_dir, named after the
-# project (hyphens in the project name are replaced by underscores):
+# This section is consumed by `build windows`, `build platforms` and
+# `build all` on Windows.  Everything a Windows build makes goes to
+# artifacts/windows-x86_64/ (and its wheel to dist/), as a Linux build's goes
+# to artifacts/linux-<arch>/.  In pyinstaller and pyruntime modes, the
+# following files must exist inside script_dir, named after the project
+# (hyphens in the project name are replaced by underscores):
 #
 #   {project_name}.iss                 Inno Setup script (required)
 #   {project_name}_commandline.bat     command-line launcher  (required)
 #   {project_name}_powershell.ps1      PowerShell launcher    (required)
 #   {project_name}.ico                 application icon       (optional)
 #   setup_pyruntime.ps1                runtime setup script   (required for pyruntime mode)
+#
+# In wheel_only mode none of the above files are required.
 #
 # scaldys-project is a developer tool installed via pip/uv, not distributed
 # as a Windows end-user installer.  No .iss or launcher scripts are needed.
@@ -142,7 +183,7 @@ public_doc_dirs = []
 # deployment_mode
 #
 # Controls how the application is packaged and deployed to end-user machines.
-# Two modes are available:
+# Three modes are available:
 #
 # "pyinstaller" — PYINSTALLER MODE
 #   The application is frozen into a standalone executable by PyInstaller.
@@ -152,11 +193,12 @@ public_doc_dirs = []
 #
 #   Build pipeline:  Cython → PyInstaller → wheel
 #   Distribution:
-#     artifacts/portable/bin/         PyInstaller output (exe + _internal/)
-#     artifacts/portable/documentation/
-#     artifacts/portable/examples/
-#     dist/                      binary wheel (for users with their own venv)
-#     artifacts/installer/setup.exe
+#     artifacts/windows-x86_64/portable/bin/         PyInstaller output (exe + _internal/)
+#     artifacts/windows-x86_64/portable/documentation/
+#     artifacts/windows-x86_64/portable/examples/
+#     artifacts/windows-x86_64/installer/setup.exe
+#     artifacts/documentation/                       (if public_doc_dirs is non-empty)
+#     dist/                                          binary wheel (for users with their own venv)
 #
 #   The .iss script receives NO /DPyruntimeMode define.
 #   PyInstaller must be installed in the build environment.
@@ -175,22 +217,24 @@ public_doc_dirs = []
 #
 #   Build pipeline:  Cython → wheel only
 #   Distribution:
-#     artifacts/portable/bin/         scripts only (uv.exe, setup_pyruntime.ps1, launchers)
-#     artifacts/portable/wheels/      wheel staged for the installer
-#     artifacts/portable/documentation/
-#     artifacts/portable/examples/
-#     dist/                      binary wheel (for users with their own venv)
-#     artifacts/installer/setup.exe
+#     artifacts/windows-x86_64/portable/bin/         scripts only (uv.exe, setup_pyruntime.ps1, launchers)
+#     artifacts/windows-x86_64/portable/wheels/      wheel staged for the installer
+#     artifacts/windows-x86_64/portable/documentation/
+#     artifacts/windows-x86_64/portable/examples/
+#     artifacts/windows-x86_64/installer/setup.exe
+#     artifacts/documentation/                       (if public_doc_dirs is non-empty)
+#     dist/                                          binary wheel (for users with their own venv)
 #
 #   The .iss script receives /DPyruntimeMode=1.
 #   PyInstaller is NOT required in the build environment.
 #   Within pyruntime mode, online vs. offline deployment is controlled by
-#   the bundle_pyruntime key below.
+#   the bundle_pyruntime key below.  Requires .python-version at the
+#   project root.
 #
 # "wheel_only" (default) — WHEEL-ONLY MODE
 #   Neither PyInstaller nor Inno Setup is used.  A binary wheel is built
-#   from the Cython-compiled sources and placed in dist/wheels/.  No
-#   installer is produced.
+#   from the Cython-compiled sources and placed in dist/.  No installer is
+#   produced.
 #
 #   Use this mode when end users install the application into their own
 #   Python environment via pip/uv, rather than through a Windows installer
@@ -206,7 +250,7 @@ public_doc_dirs = []
 #   The bundle_pyruntime key is ignored in this mode.
 #   Compliance check does NOT require .iss / launcher scripts.
 #
-# Default: "wheel_only"
+# Default: "wheel_only" (or the value of [app])
 #
 deployment_mode = "wheel_only"
 
@@ -224,22 +268,91 @@ deployment_mode = "wheel_only"
 #
 # true            — OFFLINE mode
 #   A complete PythonRuntime virtual environment is pre-built at
-#   artifacts/pyruntime/ during the build itself (using uv).  Its path is then
-#   passed to Inno Setup via the /DPythonRuntimeDir preprocessor define, and
-#   the entire environment is embedded inside setup.exe.
-#   No internet access is needed on the end-user's machine at install time,
-#   at the cost of a significantly larger setup.exe.
+#   artifacts/windows-x86_64/pyruntime/ during the build itself (using uv).
+#   Its path is then passed to Inno Setup via the /DPythonRuntimeDir
+#   preprocessor define, and the entire environment is embedded inside
+#   setup.exe.  No internet access is needed on the end-user's machine at
+#   install time, at the cost of a significantly larger setup.exe.
 #
 #   Prerequisites for offline mode:
 #     - A .python-version file must exist at the project root (single line,
 #       e.g. "3.13") specifying which Python version to install.
 #     - uv must be available on PATH at build time.
-#     - The wheel build step must complete before _build_pyruntime() runs,
-#       which is guaranteed when using `build windows all`.
 #
-# Default: false
+# Default: false (or the value of [app])
 #
 # bundle_pyruntime = false
+
+# exe_name
+#
+# Base name (without .exe) of the executable that PyInstaller produces in
+# "pyinstaller" mode.  Set it when the command-line name differs from the
+# [project] name in pyproject.toml, e.g. distribution "myapp-py" with
+# command "myapp".  Packaging file names (.iss, launchers, .ico) are not
+# affected and keep using the project name.
+#
+# Default: the [project] name from pyproject.toml (or the value of [app])
+#
+# exe_name = "myapp-py"
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# [linux] — Linux packaging settings
+# ══════════════════════════════════════════════════════════════════════════════
+#
+# Consumed by `build linux`, `build platforms`, and `build all` on Linux.
+# Everything a Linux build makes goes to artifacts/linux-<arch>/: the
+# archive <name>-<version>-linux-<arch>.tar.gz, with install.sh and
+# uninstall.sh, and the portable tree it is made from.
+#
+# deployment_mode, bundle_pyruntime and exe_name work as in [windows] and
+# fall back to [app]; deployment_mode defaults to "wheel_only".
+#
+# If the [linux] section is omitted entirely, all defaults below apply.
+#
+# Not applicable to scaldys-project: it is not packaged as an application.
+
+# [linux]
+
+# script_dir
+#
+# The project's own install.sh, uninstall.sh or setup_pyruntime.sh, which
+# replace the templates of scaldys-project.  The placeholders @NAME@,
+# @VERSION@, @EXE@, @ARCH@, @GLIBC@, @MODE@ and @OFFLINE@ are replaced in
+# them too.  The directory is optional.
+#
+# Default: "packaging/linux"
+#
+# script_dir = "packaging/linux"
+
+# deployment_mode = "pyinstaller"
+# bundle_pyruntime = false
+# exe_name = "myapp"
+
+# archive
+#
+# The archive format.
+#
+# Default (and only value): "tar.gz"
+#
+# archive = "tar.gz"
+
+# architectures
+#
+# The architectures built by `build platforms` and accepted by `check`.
+#
+# Default: ["x86_64", "aarch64"]
+#
+# architectures = ["x86_64", "aarch64"]
+
+# manylinux
+#
+# The glibc baseline: the container image quay.io/pypa/manylinux_<baseline>_<arch>,
+# the oldest glibc install.sh accepts, and the tag of compiled wheels.
+#
+# Default: "2_28"
+#
+# manylinux = "2_28"
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -247,6 +360,7 @@ deployment_mode = "wheel_only"
 # ══════════════════════════════════════════════════════════════════════════════
 #
 # Controls target files and directories for code and documentation formatters.
+# In a uv workspace, only the workspace root's [format] is read.
 #
 # If the [format] section is omitted entirely, all defaults below apply.
 
