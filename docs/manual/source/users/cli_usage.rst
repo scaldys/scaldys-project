@@ -675,9 +675,15 @@ Remove Windows compilation and distribution artefacts.
 **What it does**
 
 Empties ``build/compiled/``, ``build/internal_wheels/``,
-``build/pyinstaller/``, ``dist/`` and ``artifacts/``, and unlinks
-``build/*.spec`` and generated ``src/**/*.c`` files, leaving documentation
-outputs under ``build/`` intact.
+``build/pyinstaller/`` and ``artifacts/windows-x86_64/``, removes the Windows
+wheels from ``dist/``, and unlinks ``build/*.spec`` and generated
+``src/**/*.c`` files.  The Linux artifacts and wheels, the documentation built
+under ``build/`` and ``artifacts/documentation/`` are kept.  It also removes
+``artifacts/portable/``, ``artifacts/installer/`` and ``artifacts/pyruntime/``,
+the Windows folders of the layout before 0.40.
+
+A Windows build begins with the same clean, as a Linux build begins with
+``clean linux``: building one platform never removes what another built.
 
 **Options**
 

@@ -21,6 +21,12 @@
       that look for ``artifacts/installer/setup.exe`` or
       ``artifacts/portable/bin/`` must use the new paths; the ``.iss`` files
       need no change (Inno Setup gets ``/DSourceDir`` and ``/O``).
+    - A Windows build cleans only what Windows built, as a Linux build does:
+      its first step runs ``clean windows`` instead of ``clean all``. The
+      Linux archives and wheels, the built guides and
+      ``artifacts/documentation/`` stay; ``build windows`` alone no longer
+      removes the guides that ``build docs`` made before. ``clean windows``
+      removes only the Windows wheels from ``dist/``.
 
 [0.39.0] - 2026-12-05
 ---------------------

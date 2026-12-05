@@ -167,7 +167,7 @@ or ``clean windows``).
 ``artifacts/`` holds every non-wheel output, one folder per platform:
 ``windows-x86_64/`` (the portable tree, the installer, the PythonRuntime) and
 ``linux-<arch>/`` (the portable tree and the archive).  Only ``documentation/``
-is shared.
+is shared.  A build of a platform cleans its own folder and leaves the others.
 The contents depend on the active ``deployment_mode``.
 
 **Mode 1: ``pyinstaller``**

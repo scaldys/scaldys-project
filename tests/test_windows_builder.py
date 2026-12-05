@@ -141,6 +141,9 @@ def _setup_mock_project(tmp_path: Path):
     (tmp_path / "dist" / "my_app-1.0.0-cp313-cp313-win_amd64.whl").write_text(
         "whl", encoding="utf-8"
     )
+    (tmp_path / "dist" / "my_app-1.0.0-cp313-cp313-manylinux_2_28_x86_64.whl").write_text(
+        "whl", encoding="utf-8"
+    )
     for name in (
         "windows-x86_64/installer/setup.exe",
         "linux-x86_64/my-app-1.0.0-linux-x86_64.tar.gz",
@@ -200,6 +203,7 @@ def test_clean_windows(tmp_path):
     # Linux and the shared documentation stay
     assert (tmp_path / "artifacts" / "linux-x86_64" / "my-app-1.0.0-linux-x86_64.tar.gz").exists()
     assert (tmp_path / "artifacts" / "documentation" / "manual" / "index.html").exists()
+    assert (tmp_path / "dist" / "my_app-1.0.0-cp313-cp313-manylinux_2_28_x86_64.whl").exists()
 
 
 def test_clean_all(tmp_path):
@@ -233,3 +237,17 @@ def test_windows_artifacts_have_a_folder_of_their_own(tmp_path):
     assert env.dist_exe_dir_path == windows / "portable"
     assert env.dist_setup_dir_path == windows / "installer"
     assert env.pyruntime_dir_path == windows / "pyruntime"
+
+
+def test_a_windows_build_cleans_only_windows(tmp_path):
+    """The first step of a Windows build (clean) leaves Linux and the guides alone."""
+    _setup_mock_project(tmp_path)
+    from scaldys_project.windows.builder import WindowsBuilder
+
+    WindowsBuilder(tmp_path).clean()
+
+    assert not (tmp_path / "artifacts" / "windows-x86_64" / "installer" / "setup.exe").exists()
+    assert not (tmp_path / "build" / "compiled" / "mod.pyd").exists()
+    assert (tmp_path / "artifacts" / "linux-x86_64" / "my-app-1.0.0-linux-x86_64.tar.gz").exists()
+    assert (tmp_path / "build" / "manual" / "html" / "index.html").exists()
+    assert (tmp_path / "dist" / "my_app-1.0.0-cp313-cp313-manylinux_2_28_x86_64.whl").exists()
