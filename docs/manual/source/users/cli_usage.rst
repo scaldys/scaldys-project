@@ -916,11 +916,13 @@ Logging
 ^^^^^^^
 
 By default, ``INFO``-level messages are shown via Rich's formatted console
-output. For ``ci``, ``format``, and ``test`` commands, this includes the
-complete syntax of the underlying subprocess command (displayed in dim text).
+output. They include the full command of every step, shown in dim text as
+``Command: ...`` before it runs, for every command (``build``, ``publish``,
+``init``, ``ci``, ``format``, ``test``); ``init`` and ``test`` add the folder
+it runs in.  Arguments with spaces are quoted for the platform's shell, so a
+line can be copied and run as is.
 Pass ``--verbose`` / ``-v`` to any command to enable ``DEBUG``-level output,
-which includes all subprocess invocations and file operation details for all
-commands (including ``build``).
+which adds file operation and tool discovery details.
 
 Exit codes
 ^^^^^^^^^^

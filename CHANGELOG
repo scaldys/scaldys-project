@@ -33,6 +33,12 @@
       ``format`` and ``test`` already did. Arguments with spaces are quoted for
       the platform's shell, so a command can be copied and run by hand.
 
+**Docs**:
+    - The help page, the quickstart and the logging section of the CLI
+      reference say that every command shows the full command of its steps;
+      they said that only ``ci``, ``format`` and ``test`` did, and that
+      ``build`` needed ``--verbose``.
+
 
 [0.40.0] - 2026-12-05
 ---------------------

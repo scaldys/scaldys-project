@@ -19,15 +19,20 @@ Verbose output
 ==============
 
 If a command fails or behaves unexpectedly, re-run it with ``--verbose`` /
-``-v`` to enable debug-level logging.  This prints every subprocess
-invocation, file operation, and tool discovery step::
+``-v`` to enable debug-level logging, with the file operations and tool
+discovery steps::
 
     scaldys-project build all --verbose
 
-For ``ci``, ``format``, and ``test`` commands, the core subprocess command
-syntax is already displayed at the standard ``INFO`` level (in dim text).
-The verbose flag remains necessary to see full debug details and subprocess
-invocations for ``build`` commands.
+The full command of every step (Cython, PyInstaller, ``uv build``,
+``sphinx-build``, Inno Setup, ``auditwheel``, ``uv publish``, ``docker run``,
+the commands of ``ci``, ``format``, ``test`` and ``init``…) is shown before it
+runs, at the standard ``INFO`` level, without ``--verbose``::
+
+    Command: uv build --wheel --no-sources --out-dir C:\dev\my-app\dist
+
+Arguments with spaces are quoted for the platform's shell, so the line can be
+copied and run by hand to reproduce a failing step.
 
 The extra output often identifies the root cause directly (missing tool,
 wrong path, locked file, etc.).
