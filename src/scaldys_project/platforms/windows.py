@@ -22,6 +22,7 @@ from scaldys_project.common.build import (
     build_internal_deps,
     strip_sphinx_build_files,
 )
+from scaldys_project.common.compiler_check import MSVC_MISSING, find_msvc
 from scaldys_project.common.docs import DocEngine, DocumentationBuilder, _detect_engine
 from scaldys_project.common.utils import (
     safe_copy,
@@ -86,6 +87,7 @@ class WindowsBuildEnvironment(BuildEnvironment):
         require_sphinx: bool = False,
         require_pyinstaller: bool = False,
         require_innosetup: bool = False,
+        require_c_compiler: bool = False,
     ) -> None:
         """
         Verify that all required tools are available before starting.
@@ -98,6 +100,8 @@ class WindowsBuildEnvironment(BuildEnvironment):
             Whether PyInstaller is required.
         require_innosetup : bool, default False
             Whether Inno Setup is required.
+        require_c_compiler : bool, default False
+            Whether MSVC is required (modules are compiled with Cython).
 
         Raises
         ------
@@ -128,6 +132,12 @@ class WindowsBuildEnvironment(BuildEnvironment):
                 )
             else:
                 missing.append(f"Inno Setup (ISCC.exe) at {self.innosetup_exe_path}")
+        if require_c_compiler:
+            msvc = find_msvc()
+            if msvc:
+                logger.info(f"  [green]✓[/green] MSVC found at [green]'{msvc}'[/green]")
+            else:
+                missing.append(MSVC_MISSING)
 
         if missing:
             logger.error("[bold red]Missing required tools:[/bold red]")
@@ -821,6 +831,7 @@ class WindowsBuilder(BaseBuilder):
                     require_sphinx=require_sphinx,
                     require_pyinstaller=not (is_pyruntime or is_wheel_only),
                     require_innosetup=not is_wheel_only,
+                    require_c_compiler=self.env.needs_c_compiler,
                 ),
             ),
             ("Cleaning build directories", self.clean),

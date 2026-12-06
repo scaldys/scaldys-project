@@ -11,6 +11,19 @@
 [Unreleased]
 ------------
 
+**Added**:
+    - The pre-flight checks look for the C compiler when modules are compiled
+      with Cython (``compiled_modules`` of the project, or of a workspace
+      member it bundles). Without it, a build failed halfway, at the Cython
+      step, with an error of setuptools; it now stops before anything is built
+      and says what to install. On Windows it looks for MSVC with
+      ``vswhere.exe`` (as setuptools does; ``cl.exe`` need not be on
+      ``PATH``) and points to the Microsoft C++ Build Tools. On Linux, for a
+      native build, it looks for the compiler setuptools will call (``CC``,
+      else the one Python was built with) and for ``Python.h``, and names the
+      packages to install. A container build needs neither: the manylinux
+      images have both.
+
 **Changed**:
     - The terminal shows the full command of every step before it runs, as
       ``Command: ...``: the build steps (Cython, PyInstaller, ``uv build``,

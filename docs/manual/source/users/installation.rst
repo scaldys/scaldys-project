@@ -114,6 +114,17 @@ available on ``PATH`` (or in their standard installation locations):
      - Download from `jrsoftware.org <https://jrsoftware.org/isinfo.php>`_;
        must be installed to the default ``%ProgramFiles%`` location or be on
        ``PATH``
+   * - MSVC (Microsoft C++ Build Tools)
+     - ``build windows``, ``build all`` — with ``compiled_modules`` only
+     - Install the workload *Desktop development with C++* from
+       `visualstudio.microsoft.com <https://visualstudio.microsoft.com/visual-cpp-build-tools/>`_;
+       found with ``vswhere.exe``, no need to be on ``PATH``
+   * - C compiler and Python headers
+     - ``build linux --native``, ``build all`` on Linux — with
+       ``compiled_modules`` only
+     - ``build-essential`` and ``python3-dev`` (Debian, Ubuntu), ``gcc`` and
+       ``python3-devel`` (Fedora, RHEL); a Python installed by uv includes
+       the headers.  Not needed for ``build linux --container``
 
 The ``build all`` command performs pre-flight checks before starting
 and reports clearly which tools are missing.

@@ -44,6 +44,7 @@ from scaldys_project.common.build import (
     build_internal_deps,
     copy_public_docs,
 )
+from scaldys_project.common.compiler_check import linux_toolchain_issues
 from scaldys_project.common.docs import DocumentationBuilder
 from scaldys_project.common.utils import (
     safe_copy,
@@ -237,7 +238,12 @@ class LinuxBuildEnvironment(BuildEnvironment):
         template = resources.files("scaldys_project.platforms").joinpath("templates", "linux", name)
         return template.read_text(encoding="utf-8")
 
-    def pre_flight_checks(self, require_sphinx: bool = False, native: bool = True) -> None:
+    def pre_flight_checks(
+        self,
+        require_sphinx: bool = False,
+        native: bool = True,
+        require_c_compiler: bool = False,
+    ) -> None:
         """
         Verify that the tools of a Linux build are there.
 
@@ -248,6 +254,9 @@ class LinuxBuildEnvironment(BuildEnvironment):
         native : bool, default True
             A native build: the host must be Linux of the target architecture, with
             PyInstaller in ``pyinstaller`` mode.
+        require_c_compiler : bool, default False
+            Whether a native build needs a C compiler and the Python headers
+            (modules are compiled with Cython).
 
         Raises
         ------
@@ -271,6 +280,8 @@ class LinuxBuildEnvironment(BuildEnvironment):
                 missing.append(f"PyInstaller (pyinstaller) at {self.pyinstaller_exe_path}")
             if self.deployment_mode == "pyruntime" and not shutil.which("uv"):
                 missing.append("uv in PATH (bundled into the archive in pyruntime mode)")
+            if require_c_compiler and sys.platform.startswith("linux"):
+                missing.extend(linux_toolchain_issues())
         if require_sphinx and not self.sphinx_exe_path.exists():
             missing.append(f"Sphinx (sphinx-build) at {self.sphinx_exe_path}")
         if missing:
@@ -660,7 +671,10 @@ class LinuxBuilder(BaseBuilder):
             ("Checking project compliance", lambda: self.env.check_compliance(require_exe=True)),
             (
                 "Pre-flight checks",
-                lambda: self.env.pre_flight_checks(require_sphinx=require_sphinx),
+                lambda: self.env.pre_flight_checks(
+                    require_sphinx=require_sphinx,
+                    require_c_compiler=self.env.needs_c_compiler,
+                ),
             ),
             ("Cleaning build directories", self.clean),
         ]

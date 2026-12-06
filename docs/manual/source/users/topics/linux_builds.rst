@@ -163,6 +163,12 @@ module.
 Compiled modules and wheels
 ===========================
 
+A native build with ``[cython] compiled_modules`` needs a C compiler (``CC``,
+else the one Python was built with, usually ``gcc``) and the Python headers
+(``Python.h``); the pre-flight checks look for both and say which package to
+install.  The manylinux images have them, so a container build does not.  See
+:ref:`cython_compilation`.
+
 With ``[cython] compiled_modules``, the wheel holds ``.so`` extensions on Linux
 (``.pyd`` on Windows) and is specific to the platform and the Python version. A
 wheel built on Linux is tagged ``linux_<arch>``, which is not portable:

@@ -23,7 +23,7 @@ from typing import Any
 from packaging.version import InvalidVersion, Version
 
 from scaldys_project.common.base import BaseBuildEnvironment
-from scaldys_project.common.config import LinuxConfig, WindowsConfig
+from scaldys_project.common.config import LinuxConfig, WindowsConfig, load_config
 from scaldys_project.common.utils import (
     safe_copy,
     safe_copytree,
@@ -236,6 +236,25 @@ class BuildEnvironment(BaseBuildEnvironment):
         extras = [e for e in self.config.app.bundle_extras if e in member.internal_extras]
         keys = self.workspace.internal_closure(member.name, extras)
         return [self.workspace.members[k] for k in keys]
+
+    @property
+    def needs_c_compiler(self) -> bool:
+        """
+        Whether the build compiles modules with Cython, so needs a C compiler.
+
+        True when the project declares ``compiled_modules``, or, outside
+        ``wheel_only`` mode, when one of the internal workspace dependencies it
+        bundles does: their wheels are built (and compiled) with it.
+        """
+        if self.config.cython.compiled_modules:
+            return True
+        if self.deployment_mode == "wheel_only":
+            return False
+        root = self.workspace_root_path
+        return any(
+            load_config(member.path, root).cython.compiled_modules
+            for member in self.internal_closure()
+        )
 
     @property
     def requirement(self) -> str:

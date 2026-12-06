@@ -523,6 +523,8 @@ See :ref:`uv_workspaces`.
   installed.
 - ``pyinstaller`` mode: PyInstaller must be installed (via the ``[windows]``
   extra).
+- With ``compiled_modules`` (the project's, or those of a workspace member it
+  bundles): MSVC must be installed.  See :ref:`cython_compilation`.
 
 **Options**
 
@@ -574,6 +576,10 @@ Build the Linux distribution: a ``.tar.gz`` with ``install.sh`` in
      - Select workspace members, as for the other build commands.
    * - ``--verbose``, ``-v``
      - Enable verbose (DEBUG-level) logging.
+
+**Pre-flight requirements** (native builds): with ``compiled_modules``, a C
+compiler and the Python headers (``Python.h``).  A container build needs
+only Docker.  See :ref:`cython_compilation`.
 
 ``build windows`` runs on Windows only and exits with a message elsewhere.
 

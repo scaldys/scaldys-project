@@ -34,9 +34,24 @@ Install the ``[cython]`` extra::
 
     uv add --dev "scaldys-project[cython]"
 
-This installs ``Cython`` and ``setuptools``.  The MSVC compiler must also be
-present; it is provided by *Visual Studio Build Tools* or a full Visual Studio
-installation.  The CPython installer does not include a C compiler.
+This installs ``Cython`` and ``setuptools``.  A C compiler must also be
+present; the CPython installer does not include one:
+
+- **Windows**: MSVC, from the `Microsoft C++ Build Tools
+  <https://visualstudio.microsoft.com/visual-cpp-build-tools/>`_ (workload
+  *Desktop development with C++*) or a full Visual Studio installation with
+  that workload.
+- **Linux** (native builds): the C compiler (``gcc``: package
+  ``build-essential`` on Debian and Ubuntu, ``gcc`` on Fedora and RHEL) and
+  the headers of the Python that builds (``Python.h``): package
+  ``python3-dev`` or ``python3-devel`` for the system Python; a Python
+  installed by uv includes them.  A build in a manylinux container
+  (``build linux --container``) needs neither on the host: the image has both.
+
+When the project, or a workspace member it bundles, declares
+``compiled_modules``, the pre-flight checks of ``build windows``,
+``build linux`` and ``build all`` look for these first.  A missing compiler
+stops the build before anything is built, with what to install.
 
 Configuration
 =============
@@ -120,9 +135,12 @@ MSVC required
 -------------
 
 Cython-generated C extensions on Windows must be compiled with the same
-compiler used to build CPython itself — MSVC.  If ``cl.exe`` is not on
-``PATH`` (typically via a *Developer Command Prompt* or the Visual Studio
-environment), compilation will fail with a compiler-not-found error.
+compiler used to build CPython itself — MSVC.  MinGW is not supported.
+``cl.exe`` does not need to be on ``PATH``: setuptools finds the Visual
+Studio installation with ``vswhere.exe``, and so does the pre-flight check
+(it asks for the component
+``Microsoft.VisualStudio.Component.VC.Tools.x86.x64``).  A ``cl.exe`` on
+``PATH``, as in a *Developer Command Prompt*, is accepted too.
 
 Not all Python is valid Cython
 ------------------------------

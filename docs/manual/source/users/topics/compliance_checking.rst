@@ -186,8 +186,8 @@ begins:
 1. **Compliance check** (this page): confirms that the *project's own files*
    are in place.
 2. **Pre-flight check** (:ref:`installation`): confirms that the required
-   *external tools* (Sphinx, PyInstaller, Inno Setup) are installed and
-   locatable.
+   *external tools* (Sphinx, PyInstaller, Inno Setup, and the C compiler
+   when modules are compiled with Cython) are installed and locatable.
 
 Both phases collect all failures before reporting, so you always see the
 complete list of problems in a single run rather than discovering them one
