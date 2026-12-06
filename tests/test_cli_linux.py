@@ -8,6 +8,7 @@ from typer.testing import CliRunner
 
 from scaldys_project.cli.cli import app
 from scaldys_project.cli.commands import cmd_build
+from tests.helpers import write_config
 
 runner = CliRunner()
 
@@ -17,7 +18,7 @@ def _project(root: Path, toml: str = "") -> Path:
     (root / "pyproject.toml").write_text(
         '[project]\nname = "demo-app"\nversion = "1.0.0"\n', encoding="utf-8"
     )
-    (root / "scaldys-project.toml").write_text(toml, encoding="utf-8")
+    write_config(root, toml)
     return root
 
 

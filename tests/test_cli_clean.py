@@ -3,6 +3,7 @@ from unittest.mock import patch
 from typer.testing import CliRunner
 
 from scaldys_project.cli.cli import app
+from tests.helpers import write_config
 
 runner = CliRunner()
 
@@ -23,6 +24,7 @@ def test_clean_docs_standalone(tmp_path, monkeypatch):
     (project / "pyproject.toml").write_text(
         '[project]\nname = "solo"\nversion = "1.0.0"\n', encoding="utf-8"
     )
+    write_config(project)
     monkeypatch.chdir(project)
 
     with patch("scaldys_project.cli.commands.cmd_clean.WindowsBuilder") as mock_builder:
@@ -40,6 +42,7 @@ def test_clean_windows_standalone(tmp_path, monkeypatch):
     (project / "pyproject.toml").write_text(
         '[project]\nname = "solo"\nversion = "1.0.0"\n', encoding="utf-8"
     )
+    write_config(project)
     monkeypatch.chdir(project)
 
     with patch("scaldys_project.cli.commands.cmd_clean.WindowsBuilder") as mock_builder:
@@ -58,6 +61,7 @@ def test_clean_all_standalone(tmp_path, monkeypatch):
     (project / "pyproject.toml").write_text(
         '[project]\nname = "solo"\nversion = "1.0.0"\n', encoding="utf-8"
     )
+    write_config(project)
     monkeypatch.chdir(project)
 
     with patch("scaldys_project.cli.commands.cmd_clean.WindowsBuilder") as mock_builder:
@@ -96,6 +100,7 @@ def test_clean_invalid_target_error(tmp_path, monkeypatch):
     (project / "pyproject.toml").write_text(
         '[project]\nname = "solo"\nversion = "1.0.0"\n', encoding="utf-8"
     )
+    write_config(project)
     monkeypatch.chdir(project)
 
     result = runner.invoke(app, ["clean", "all", "--package", "pkg"])

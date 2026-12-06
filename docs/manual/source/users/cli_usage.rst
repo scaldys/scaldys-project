@@ -10,6 +10,19 @@ option.  If you have not yet set up your project, start with :ref:`quickstart`.
 the project root by walking up the directory tree from the current working
 directory until a ``pyproject.toml`` file is found.
 
+Every command needs a valid ``scaldys-project.toml`` for the project it acts on
+(see :ref:`configuration`), except ``--help`` at any level, ``init`` and
+``config``.  Without one, the command stops before doing anything::
+
+    ✗ No scaldys-project.toml found.
+      Looked in:  C:\dev\my-app
+      It says what to build and how; scaldys-project has no defaults for that.
+      Create one with:  scaldys-project config new
+      See: https://scaldys.github.io/scaldys-project/users/topics/configuration.html
+
+An invalid file (such as one without ``deployment_mode``) stops it the same
+way, naming the file and the setting.
+
 In a uv workspace, ``build``, ``clean``, ``check``, ``test`` and ``publish`` also accept
 ``--package NAME`` / ``-p NAME`` (repeatable) and ``--all-packages`` to choose
 the members to act on, and ``ci`` / ``format`` run at the workspace root.
@@ -33,17 +46,22 @@ Command tree
 
     scaldys-project
     ├── init
+    ├── config
+    │   └── new
     ├── check
     ├── test
     ├── publish
     ├── build
     │   ├── all
     │   ├── docs
-    │   └── windows
+    │   ├── windows
+    │   ├── linux
+    │   └── platforms
     ├── clean
     │   ├── all
     │   ├── docs
-    │   └── windows
+    │   ├── windows
+    │   └── linux
     ├── ci
     │   ├── all
     │   ├── lint
@@ -83,8 +101,9 @@ The wizard is divided into four sections:
    organisation name.
 2. **Author & metadata** — author name and email, short description, initial
    version, optional GitHub username for README badge URLs.
-3. **Build configuration** — Windows deployment mode
-   (``pyinstaller`` / ``pyruntime`` / ``wheel_only``).
+3. **Build configuration** — the deployment mode
+   (``pyinstaller`` / ``pyruntime`` / ``wheel_only``), written to ``[app]``
+   of the new project's ``scaldys-project.toml``.
 4. **Output & post-init actions** — target directory, whether to initialise
    a git repository, whether to run ``uv sync``.
 
@@ -128,6 +147,86 @@ For the full guide including substitution details and post-init behaviour, see
    Unlike most other ``scaldys-project`` commands, it is run from the parent
    directory where you want the new project to appear, not from inside an
    existing project.
+
+----
+
+.. _cli_config:
+
+``config``
+----------
+
+Show the configuration that applies to the project.
+
+.. code-block:: bash
+
+    scaldys-project config [--package NAME | --all-packages]
+
+**What it does**
+
+Shows a panel with the project, its ``scaldys-project.toml`` (and, for a
+member of a uv workspace, the root's file) and whether the configuration is
+valid, then a table of every setting, section by section: the value that
+applies and where it comes from:
+
+- *project* — the project's own file;
+- *workspace root* — the file at the root of the uv workspace;
+- *[app]* — a ``[windows]`` or ``[linux]`` key taken from ``[app]``;
+- *default* — not set anywhere.
+
+A required ``deployment_mode`` that nothing sets shows as *not set
+(required)*, and the reason the file is not valid follows the table.  At the
+root of a virtual workspace it shows the root's own file; ``--package`` and
+``--all-packages`` show members.
+
+Runs without a ``scaldys-project.toml``: then it says where it looked and
+how to create one.  Exits with ``1`` when a configuration is missing or not
+valid.
+
+----
+
+``config new``
+--------------
+
+Create a ``scaldys-project.toml`` interactively.
+
+.. code-block:: bash
+
+    scaldys-project config new [--force]
+
+**What it does**
+
+Asks for the settings, as ``init`` does, for the project at the current
+directory, shows a summary, and writes the file once confirmed:
+
+1. **Deployment** — the deployment mode (required, no default; in a
+   workspace member, the root's ``[app] deployment_mode`` is offered), and in
+   ``pyruntime`` mode whether the installer works offline.
+2. **Application** — the name of the executable (default: the project name).
+3. **Cython** — the source root and the modules to compile; each must exist
+   under the source root.
+4. **Documentation** — the units under ``docs/`` distributed with the
+   application (the units found are proposed).
+5. **Linux** — the architectures built by ``build platforms``.
+6. **Formatting** — the Markdown files and folders ``format`` formats (not
+   asked in a workspace member, whose ``[format]`` is the root's).
+
+At the root of a virtual workspace only the deployment mode (the default of
+the members), the Linux architectures and the Markdown files are asked.
+
+The file sets the answers and lists the other keys commented out, with their
+defaults.  Review it with ``scaldys-project config``.
+
+**Options**
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Option
+     - Description
+   * - ``--force``, ``-f``
+     - Replace an existing ``scaldys-project.toml``.  Without it, an existing
+       file is kept and the command exits with ``1``.
 
 ----
 
@@ -479,8 +578,8 @@ documentation.
 
 **What it does**
 
-Reads ``deployment_mode`` from ``scaldys-project.toml`` (default: ``"wheel_only"``)
-and runs the corresponding distribution pipeline:
+Reads ``deployment_mode`` from ``scaldys-project.toml`` (``[windows]``, else
+``[app]``; required) and runs the corresponding distribution pipeline:
 
 ``pyinstaller`` mode
     1. Cython compilation (if ``compiled_modules`` is non-empty).

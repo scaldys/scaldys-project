@@ -26,11 +26,12 @@ application to Windows users.  The active mode is controlled by
      - Apps that must coexist with Quarto, Jupyter, or another Python
        environment
 
-Set the mode in ``scaldys-project.toml``:
+Set the mode in ``scaldys-project.toml`` (it is required): in ``[app]`` for
+every platform, or in each of ``[windows]`` and ``[linux]``:
 
 .. code-block:: toml
 
-    [windows]
+    [app]
     deployment_mode = "pyinstaller"   # or "pyruntime" or "wheel_only"
 
 All modes share the Cython compilation step and produce a binary distribution

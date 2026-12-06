@@ -9,6 +9,7 @@ from scaldys_project.common.workspace import WorkspaceError, load_workspace
 from scaldys_project.platforms.linux import LinuxBuildEnvironment
 
 from .conftest import _write, make_member
+from .helpers import write_config
 
 
 @pytest.fixture
@@ -100,7 +101,7 @@ def test_bundle_extras_in_the_environment(ws):
 
 def test_an_unknown_bundled_extra_is_a_compliance_issue(ws):
     app = ws / "packages" / "app"
-    _write(app / "scaldys-project.toml", '[app]\nbundle_extras = ["nope"]\n')
+    write_config(app, '[app]\nbundle_extras = ["nope"]\n')
     issues = BuildEnvironment(app)._check_internal_constraints()
     assert any("bundle_extras names 'nope'" in i for i in issues)
 
@@ -111,7 +112,7 @@ def test_a_bundled_extra_constraint_is_checked(ws):
         (app / "pyproject.toml").read_text().replace('viz = ["viz==1.0.0"]', 'viz = ["viz==2.0.0"]')
     )
     _write(app / "pyproject.toml", text)
-    _write(app / "scaldys-project.toml", '[app]\nbundle_extras = ["viz"]\n')
+    write_config(app, '[app]\nbundle_extras = ["viz"]\n')
     issues = BuildEnvironment(app)._check_internal_constraints()
     assert any("viz==2.0.0" in i for i in issues)
 

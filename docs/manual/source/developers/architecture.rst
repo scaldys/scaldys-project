@@ -21,11 +21,14 @@ The module layout mirrors this split:
     ├── __main__.py             # minimal entry point — imports app from cli/
     ├── cli/
     │   ├── cli.py              # Typer app, logging setup, command wiring
+    │   ├── config_guard.py     # ConfigGuardGroup: no command runs without a valid
+    │   │                       #   scaldys-project.toml (except --help, init, config)
     │   ├── utils.py            # shared Console, find_project_root(), workspace target
     │   │                       #   resolution (resolve_targets, run_for_targets)
     │   └── commands/
     │       ├── cmd_build.py    # build subcommands (all, docs, windows, linux, platforms)
     │       ├── cmd_clean.py    # clean subcommands (all, docs, windows, linux)
+    │       ├── cmd_config.py   # config (show the settings) and config new (create the file)
     │       ├── cmd_check.py    # check command
     │       ├── cmd_ci.py       # ci subcommands (all, lint, format, typecheck, markdown, doclint)
     │       ├── cmd_format.py   # format subcommands (all, python, markdown)
@@ -38,7 +41,8 @@ The module layout mirrors this split:
     │   │                       #   copy_public_docs, build_internal_deps
     │   ├── compile_runner.py   # Cython/setuptools build script (run as subprocess)
     │   ├── compiler_check.py   # pre-flight: the C toolchain of Cython (MSVC, gcc + Python.h)
-    │   ├── config.py           # scaldys-project.toml loading and dataclasses
+    │   ├── config.py           # scaldys-project.toml loading, validation and dataclasses
+    │   ├── config_file.py      # render_config(): the text of a new scaldys-project.toml
     │   ├── docs.py             # DocumentationBuilder (Sphinx)
     │   ├── utils.py            # Retry-safe file operations, log_command()
     │   └── workspace.py        # uv workspace discovery: Workspace, Member
@@ -124,7 +128,14 @@ Tracing what happens when ``scaldys-project build all`` is run:
 
 1. **Module load** — ``__main__.py`` is the minimal entry point; it imports
    ``app`` from ``cli/cli.py``, which sets up logging and wires all command
-   modules.  When the ``build_all`` command is invoked,
+   modules.  ``app`` uses ``ConfigGuardGroup`` (``cli/config_guard.py``):
+   before any command runs, it resolves the targets from the arguments and
+   calls ``load_config()`` for each.  A missing or invalid
+   ``scaldys-project.toml`` stops the run with exit code ``1`` and a message
+   naming the file and how to fix it.  ``--help`` at any level, a group
+   without a subcommand, ``init`` and ``config`` skip the check.  The
+   arguments are saved in ``parse_args()``, because Typer's group callback
+   runs before a subcommand's ``--help`` is parsed.  When the ``build_all`` command is invoked,
    ``resolve_targets_or_exit()`` (from ``cli/utils.py``) returns the project
    directories to build.  Outside a uv workspace that is the single directory
    found by ``find_project_root()``, which walks up from ``cwd`` until it
@@ -200,10 +211,17 @@ result is stored as ``self.config``.
                                               └── format: FormatConfig
                                                       markdown_targets: list[str] | None
 
-If ``scaldys-project.toml`` is absent, every section takes its dataclass
-defaults.  If the file is present, ``tomllib`` parses it and each section is
-mapped to the corresponding dataclass; any missing key falls back to its
-dataclass default.
+``read_config_data()`` reads the project's file and, for a workspace member,
+the root's.  When neither exists it raises ``ConfigNotFoundError``; there are
+no implicit defaults for the whole file.  ``tomllib`` parses each file and
+each section is mapped to the corresponding dataclass; any missing key falls
+back to its dataclass default.  Every validation error is a ``ConfigError``
+(a ``RuntimeError``).  After the value checks, ``_check_deployment_mode_set()``
+requires ``deployment_mode`` in ``[app]`` or in both ``[windows]`` and
+``[linux]``, except at a virtual workspace root (``is_virtual_root()``).
+
+``setting_source()`` tells where a merged value comes from (the project, the
+workspace root, ``[app]`` or the default); ``config`` uses it for its table.
 
 When ``workspace_root`` is given and differs from ``project_path`` (a uv
 workspace member), the root ``scaldys-project.toml`` is read first and the

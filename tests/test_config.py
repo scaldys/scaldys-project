@@ -3,148 +3,243 @@ from pathlib import Path
 
 import pytest
 
-from scaldys_project.common.config import load_config
+from scaldys_project.common.config import (
+    SOURCE_APP,
+    SOURCE_DEFAULT,
+    SOURCE_PROJECT,
+    SOURCE_ROOT,
+    AppConfig,
+    ConfigError,
+    ConfigNotFoundError,
+    is_virtual_root,
+    load_config,
+    read_config_data,
+    setting_source,
+)
+
+MODE = 'deployment_mode = "wheel_only"\n'
 
 
-def test_load_config_defaults_when_no_file():
-    """load_config returns all defaults when scaldys-project.toml is absent."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        config = load_config(Path(tmpdir))
-    assert config.cython.compiled_modules == []
+def _with_mode(text: str) -> str:
+    """*text* with the required deployment_mode in [app], unless it sets one."""
+    if "deployment_mode" in text:
+        return text
+    if "[app]\n" in text:
+        return text.replace("[app]\n", "[app]\n" + MODE, 1)
+    return "[app]\n" + MODE + text
+
+
+def _write_config(path: Path, text: str) -> None:
+    (path / "scaldys-project.toml").write_text(_with_mode(text), encoding="utf-8")
+
+
+# --- the file and deployment_mode are required ------------------------------------
+
+
+def test_load_config_without_a_file_stops():
+    """No scaldys-project.toml: no defaults, an error naming where it looked."""
+    with tempfile.TemporaryDirectory() as tmpdir, pytest.raises(ConfigNotFoundError) as info:
+        load_config(Path(tmpdir))
+    assert info.value.project_path == Path(tmpdir)
+    assert info.value.workspace_root is None
+    assert "scaldys-project.toml" in str(info.value)
+
+
+def test_a_member_and_its_root_without_a_file_stop(tmp_path):
+    member = tmp_path / "packages" / "lib"
+    member.mkdir(parents=True)
+    with pytest.raises(ConfigNotFoundError) as info:
+        load_config(member, tmp_path)
+    assert info.value.workspace_root == tmp_path
+    assert "workspace root" in str(info.value)
+
+
+def test_an_empty_file_needs_deployment_mode(tmp_path):
+    (tmp_path / "scaldys-project.toml").write_text("", encoding="utf-8")
+    with pytest.raises(ConfigError, match="deployment_mode is required, and it is not set"):
+        load_config(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("text", "missing"),
+    [
+        ('[windows]\ndeployment_mode = "pyinstaller"\n', "linux"),
+        ('[linux]\ndeployment_mode = "pyinstaller"\n', "windows"),
+    ],
+)
+def test_one_platform_alone_is_not_enough(tmp_path, text, missing):
+    (tmp_path / "scaldys-project.toml").write_text(text, encoding="utf-8")
+    with pytest.raises(ConfigError, match=rf"but \[{missing}\] does not"):
+        load_config(tmp_path)
+
+
+def test_deployment_mode_in_every_platform_section_is_enough(tmp_path):
+    (tmp_path / "scaldys-project.toml").write_text(
+        '[windows]\ndeployment_mode = "pyinstaller"\n[linux]\ndeployment_mode = "pyruntime"\n',
+        encoding="utf-8",
+    )
+    cfg = load_config(tmp_path)
+    assert (cfg.windows.deployment_mode, cfg.linux.deployment_mode) == ("pyinstaller", "pyruntime")
+    assert cfg.app.deployment_mode is None
+
+
+def test_a_minimal_file_gives_the_defaults(tmp_path):
+    _write_config(tmp_path, "")
+    cfg = load_config(tmp_path)
+    assert cfg.app == AppConfig(deployment_mode="wheel_only")
+    assert cfg.cython.compiled_modules == []
+    assert cfg.cython.source_root == "src"
+    assert cfg.windows.script_dir == "packaging/windows"
+    assert cfg.docs.public_doc_dirs == []
+    assert cfg.format.markdown_targets is None
+
+
+def test_a_virtual_workspace_root_needs_no_deployment_mode(tmp_path):
+    (tmp_path / "pyproject.toml").write_text(
+        '[tool.uv.workspace]\nmembers = ["packages/*"]\n', encoding="utf-8"
+    )
+    (tmp_path / "scaldys-project.toml").write_text(
+        '[format]\nmarkdown_targets = ["README.md"]\n', encoding="utf-8"
+    )
+    assert is_virtual_root(tmp_path)
+    assert load_config(tmp_path).format.markdown_targets == ["README.md"]
+
+
+def test_a_project_is_not_a_virtual_root(tmp_path):
+    assert not is_virtual_root(tmp_path)  # no pyproject.toml
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "x"\n[tool.uv.workspace]\nmembers = []\n', encoding="utf-8"
+    )
+    assert not is_virtual_root(tmp_path)
+
+
+def test_a_malformed_file_is_a_config_error(tmp_path):
+    (tmp_path / "scaldys-project.toml").write_text("[app\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="malformed TOML"):
+        load_config(tmp_path)
+
+
+# --- where a setting comes from ---------------------------------------------------
+
+
+def test_setting_source_of_a_standalone_project(tmp_path):
+    _write_config(tmp_path, '[windows]\nscript_dir = "w"\n[format]\nmarkdown_targets = []\n')
+    raw = read_config_data(tmp_path)
+    assert not raw.member
+    assert setting_source(raw, "windows", "script_dir") == SOURCE_PROJECT
+    assert setting_source(raw, "windows", "deployment_mode") == SOURCE_APP
+    assert setting_source(raw, "app", "deployment_mode") == SOURCE_PROJECT
+    assert setting_source(raw, "linux", "manylinux") == SOURCE_DEFAULT
+    assert setting_source(raw, "format", "markdown_targets") == SOURCE_PROJECT
+
+
+def test_setting_source_of_a_member(tmp_path):
+    member = tmp_path / "packages" / "lib"
+    member.mkdir(parents=True)
+    _write_config(tmp_path, '[linux]\nmanylinux = "2_34"\n[format]\nmarkdown_targets = []\n')
+    (member / "scaldys-project.toml").write_text(
+        '[cython]\nsource_root = "lib"\n[format]\nmarkdown_targets = ["x.md"]\n',
+        encoding="utf-8",
+    )
+    raw = read_config_data(member, tmp_path)
+    assert raw.member
+    assert raw.own_file == member / "scaldys-project.toml"
+    assert raw.root_file == tmp_path / "scaldys-project.toml"
+    assert setting_source(raw, "cython", "source_root") == SOURCE_PROJECT
+    assert setting_source(raw, "linux", "manylinux") == SOURCE_ROOT
+    assert setting_source(raw, "app", "deployment_mode") == SOURCE_ROOT
+    assert setting_source(raw, "linux", "deployment_mode") == SOURCE_APP
+    # [format] is the root's: the member's own is ignored.
+    assert setting_source(raw, "format", "markdown_targets") == SOURCE_ROOT
+    assert load_config(member, tmp_path).format.markdown_targets == []
+
+
+def test_a_member_may_use_the_root_file_alone(tmp_path):
+    member = tmp_path / "packages" / "lib"
+    member.mkdir(parents=True)
+    _write_config(tmp_path, "")
+    raw = read_config_data(member, tmp_path)
+    assert raw.own_file is None
+    assert raw.file == tmp_path / "scaldys-project.toml"
+    assert load_config(member, tmp_path).windows.deployment_mode == "wheel_only"
+
+
+# --- reading the sections ---------------------------------------------------------
+
+
+def test_load_config_reads_compiled_modules(tmp_path):
+    _write_config(tmp_path, '[cython]\ncompiled_modules = ["myapp.core.foo", "myapp.core.bar"]\n')
+    assert load_config(tmp_path).cython.compiled_modules == ["myapp.core.foo", "myapp.core.bar"]
+
+
+def test_load_config_reads_source_root(tmp_path):
+    _write_config(tmp_path, '[cython]\nsource_root = "source"\n')
+    assert load_config(tmp_path).cython.source_root == "source"
+
+
+def test_load_config_reads_windows_script_dir(tmp_path):
+    _write_config(tmp_path, '[windows]\nscript_dir = "build/win"\n')
+    assert load_config(tmp_path).windows.script_dir == "build/win"
+
+
+def test_load_config_partial_cython_section(tmp_path):
+    """Keys absent from a partial [cython] section take their defaults."""
+    _write_config(tmp_path, "[cython]\ncompiled_modules = []\n")
+    config = load_config(tmp_path)
     assert config.cython.source_root == "src"
     assert config.windows.script_dir == "packaging/windows"
-    assert config.docs.public_doc_dirs == []
-    assert config.format.markdown_targets is None
 
 
-def test_load_config_reads_compiled_modules():
-    """load_config reads compiled_modules from the [cython] section."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        (Path(tmpdir) / "scaldys-project.toml").write_text(
-            '[cython]\ncompiled_modules = ["myapp.core.foo", "myapp.core.bar"]\n'
-        )
-        config = load_config(Path(tmpdir))
-    assert config.cython.compiled_modules == ["myapp.core.foo", "myapp.core.bar"]
+def test_load_config_reads_public_doc_dirs(tmp_path):
+    _write_config(tmp_path, '[docs]\npublic_doc_dirs = ["manual"]\n')
+    assert load_config(tmp_path).docs.public_doc_dirs == ["manual"]
 
 
-def test_load_config_reads_source_root():
-    """load_config reads source_root from the [cython] section."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        (Path(tmpdir) / "scaldys-project.toml").write_text('[cython]\nsource_root = "source"\n')
-        config = load_config(Path(tmpdir))
-    assert config.cython.source_root == "source"
+def test_load_config_reads_markdown_targets(tmp_path):
+    _write_config(tmp_path, '[format]\nmarkdown_targets = ["README.md", "docs/manual"]\n')
+    assert load_config(tmp_path).format.markdown_targets == ["README.md", "docs/manual"]
 
 
-def test_load_config_reads_windows_script_dir():
-    """load_config reads script_dir from the [windows] section."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        (Path(tmpdir) / "scaldys-project.toml").write_text('[windows]\nscript_dir = "build/win"\n')
-        config = load_config(Path(tmpdir))
-    assert config.windows.script_dir == "build/win"
+def test_load_config_reads_empty_markdown_targets(tmp_path):
+    """An explicit empty list of markdown_targets is kept."""
+    _write_config(tmp_path, "[format]\nmarkdown_targets = []\n")
+    assert load_config(tmp_path).format.markdown_targets == []
 
 
-def test_load_config_partial_cython_section():
-    """load_config applies defaults for keys absent from a partial [cython] section."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        (Path(tmpdir) / "scaldys-project.toml").write_text("[cython]\ncompiled_modules = []\n")
-        config = load_config(Path(tmpdir))
-    assert config.cython.source_root == "src"
-    assert config.windows.script_dir == "packaging/windows"
-
-
-def test_load_config_empty_file():
-    """load_config returns all defaults for an empty scaldys-project.toml."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        (Path(tmpdir) / "scaldys-project.toml").write_text("")
-        config = load_config(Path(tmpdir))
-    assert config.cython.compiled_modules == []
-    assert config.cython.source_root == "src"
-    assert config.windows.script_dir == "packaging/windows"
-
-
-def test_load_config_defaults_docs_section():
-    """load_config returns an empty list for docs when the section is absent."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        config = load_config(Path(tmpdir))
-    assert config.docs.public_doc_dirs == []
-
-
-def test_load_config_reads_public_doc_dirs():
-    """load_config reads public_doc_dirs from the [docs] section."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        (Path(tmpdir) / "scaldys-project.toml").write_text('[docs]\npublic_doc_dirs = ["manual"]\n')
-        config = load_config(Path(tmpdir))
-    assert config.docs.public_doc_dirs == ["manual"]
-
-
-def test_load_config_docs_defaults_when_empty_file():
-    """load_config returns docs defaults for an empty scaldys-project.toml."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        (Path(tmpdir) / "scaldys-project.toml").write_text("")
-        config = load_config(Path(tmpdir))
-    assert config.docs.public_doc_dirs == []
-    assert config.format.markdown_targets is None
-
-
-def test_load_config_reads_markdown_targets():
-    """load_config reads markdown_targets from the [format] section."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        (Path(tmpdir) / "scaldys-project.toml").write_text(
-            '[format]\nmarkdown_targets = ["README.md", "docs/manual"]\n'
-        )
-        config = load_config(Path(tmpdir))
-    assert config.format.markdown_targets == ["README.md", "docs/manual"]
-
-
-def test_load_config_reads_empty_markdown_targets():
-    """load_config preserves explicit empty list for markdown_targets."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        (Path(tmpdir) / "scaldys-project.toml").write_text("[format]\nmarkdown_targets = []\n")
-        config = load_config(Path(tmpdir))
-    assert config.format.markdown_targets == []
-
-
-def test_load_config_exe_name_defaults_to_none():
+def test_load_config_exe_name_defaults_to_none(tmp_path):
     """exe_name is None when not set, so the project name is used."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        (Path(tmpdir) / "scaldys-project.toml").write_text(
-            '[windows]\ndeployment_mode = "pyinstaller"\n'
-        )
-        config = load_config(Path(tmpdir))
-    assert config.windows.exe_name is None
+    _write_config(tmp_path, "")
+    assert load_config(tmp_path).windows.exe_name is None
 
 
-def test_load_config_reads_exe_name():
-    """load_config reads exe_name from the [windows] section."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        (Path(tmpdir) / "scaldys-project.toml").write_text('[windows]\nexe_name = "trill"\n')
-        config = load_config(Path(tmpdir))
-    assert config.windows.exe_name == "trill"
+def test_load_config_reads_exe_name(tmp_path):
+    _write_config(tmp_path, '[windows]\nexe_name = "trill"\n')
+    assert load_config(tmp_path).windows.exe_name == "trill"
 
 
 @pytest.mark.parametrize(
     "value", ['""', '"  "', '"bin/trill"', r"'bin\trill'", '"trill.exe"', "42"]
 )
-def test_load_config_rejects_invalid_exe_name(value):
-    """load_config rejects exe_name values that are not a plain file base name."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        (Path(tmpdir) / "scaldys-project.toml").write_text(f"[windows]\nexe_name = {value}\n")
-        with pytest.raises(RuntimeError, match="exe_name"):
-            load_config(Path(tmpdir))
+def test_load_config_rejects_invalid_exe_name(tmp_path, value):
+    """exe_name must be a plain file base name."""
+    _write_config(tmp_path, f"[windows]\nexe_name = {value}\n")
+    with pytest.raises(ConfigError, match="exe_name"):
+        load_config(tmp_path)
 
 
 # --- [app] and [linux] ---------------------------------------------------------
 
 
 def _write(tmp_path, text):
-    (tmp_path / "scaldys-project.toml").write_text(text, encoding="utf-8")
+    _write_config(tmp_path, text)
     return load_config(tmp_path)
 
 
-def test_a_windows_only_configuration_is_unchanged(tmp_path):
+def test_a_platform_section_does_not_leak_into_the_other(tmp_path):
     cfg = _write(
         tmp_path,
-        '[windows]\nscript_dir = "pkg/win"\ndeployment_mode = "pyinstaller"\nexe_name = "trill"\n',
+        '[windows]\nscript_dir = "pkg/win"\ndeployment_mode = "pyinstaller"\nexe_name = "trill"\n'
+        '[linux]\ndeployment_mode = "wheel_only"\n',
     )
     assert (cfg.windows.script_dir, cfg.windows.deployment_mode, cfg.windows.exe_name) == (
         "pkg/win",
@@ -152,7 +247,7 @@ def test_a_windows_only_configuration_is_unchanged(tmp_path):
         "trill",
     )
     assert cfg.windows.bundle_pyruntime is False
-    # [linux] has its defaults: nothing of [windows] leaks into it.
+    # Nothing of [windows] leaks into [linux].
     assert cfg.linux.deployment_mode == "wheel_only"
     assert cfg.linux.exe_name is None
 
@@ -171,7 +266,7 @@ def test_app_is_the_fallback_of_every_platform(tmp_path):
 
 
 def test_linux_defaults(tmp_path):
-    cfg = load_config(tmp_path)
+    cfg = _write(tmp_path, "")
     assert cfg.linux.script_dir == "packaging/linux"
     assert cfg.linux.archive == "tar.gz"
     assert cfg.linux.architectures == ["x86_64", "aarch64"]
@@ -234,10 +329,13 @@ def test_the_reference_file_documents_every_setting():
 
 
 def test_the_reference_file_keeps_the_defaults_of_scaldys_project():
-    """The reference file is scaldys-project's own: it configures nothing beyond the defaults."""
+    """The reference file is scaldys-project's own: wheel_only, otherwise the defaults."""
     from scaldys_project.common.config import BuildConfig, FormatConfig
 
-    expected = BuildConfig(format=FormatConfig(markdown_targets=["README.md"]))
+    expected = BuildConfig(
+        app=AppConfig(deployment_mode="wheel_only"),
+        format=FormatConfig(markdown_targets=["README.md"]),
+    )
     assert load_config(_ROOT) == expected
 
 

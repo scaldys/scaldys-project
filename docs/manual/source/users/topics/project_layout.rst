@@ -42,7 +42,7 @@ The following layout is the recommended structure for a project using
 
     my-project/
     ├── pyproject.toml              ← project metadata (required)
-    ├── scaldys-project.toml                ← scaldys-project config (optional)
+    ├── scaldys-project.toml                ← scaldys-project config (required)
     ├── .python-version             ← Python version pin (required for pyruntime mode)
     ├── src/
     │   └── myapp/                  ← Python source packages

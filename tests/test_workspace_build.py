@@ -18,6 +18,7 @@ from scaldys_project.windows.builder import (
     WindowsBuilder,
     _remove_toml_sections,
 )
+from tests.helpers import write_config
 
 FAKE_UV = "C:\\fake\\uv.exe"
 
@@ -30,7 +31,7 @@ FAKE_UV = "C:\\fake\\uv.exe"
 def test_config_root_defaults_merge(tmp_workspace):
     """Root scaldys-project.toml gives defaults; member keys win, section by section."""
     (tmp_workspace.app / "scaldys-project.toml").write_text(
-        '[windows]\ndeployment_mode = "pyinstaller"\nexe_name = "wa"\n\n'
+        '[app]\ndeployment_mode = "wheel_only"\n[windows]\ndeployment_mode = "pyinstaller"\nexe_name = "wa"\n\n'
         '[format]\nmarkdown_targets = ["ignored.md"]\n'
     )
     (tmp_workspace.root / "scaldys-project.toml").write_text(
@@ -55,7 +56,7 @@ def test_config_merged_value_is_validated(tmp_workspace):
     """A bad value inherited from the root is still rejected."""
     (tmp_workspace.lib / "scaldys-project.toml").unlink()
     (tmp_workspace.root / "scaldys-project.toml").write_text(
-        '[windows]\ndeployment_mode = "bogus"\n'
+        '[app]\ndeployment_mode = "wheel_only"\n[windows]\ndeployment_mode = "bogus"\n'
     )
     with pytest.raises(RuntimeError, match="deployment_mode"):
         load_config(tmp_workspace.lib, tmp_workspace.root)
@@ -78,6 +79,7 @@ def test_environment_workspace_attributes(tmp_workspace):
 def test_standalone_environment_unchanged(tmp_path):
     """Outside a workspace the environment behaves as before."""
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "solo"\nversion = "1.0"\n')
+    write_config(tmp_path)
     env = WindowsBuildEnvironment(tmp_path)
     assert env.workspace is None
     assert env.workspace_root_path == env.project_path
@@ -385,7 +387,7 @@ def test_distribution_steps_include_internal_deps_for_apps_only(tmp_workspace):
 def test_pyruntime_offline_finds_internal_wheels(tmp_workspace):
     """The offline PythonRuntime install also looks in build/internal_wheels."""
     (tmp_workspace.app / "scaldys-project.toml").write_text(
-        '[windows]\ndeployment_mode = "pyruntime"\nbundle_pyruntime = true\n'
+        '[app]\ndeployment_mode = "wheel_only"\n[windows]\ndeployment_mode = "pyruntime"\nbundle_pyruntime = true\n'
     )
     env = WindowsBuildEnvironment(tmp_workspace.app)
     env.internal_wheels_dir_path.mkdir(parents=True)
@@ -406,7 +408,7 @@ def test_pyruntime_offline_finds_internal_wheels(tmp_workspace):
 def test_pyruntime_stages_internal_wheels(tmp_workspace):
     """prepare_windows_files copies internal wheels next to the app wheel."""
     (tmp_workspace.app / "scaldys-project.toml").write_text(
-        '[windows]\ndeployment_mode = "pyruntime"\n'
+        '[app]\ndeployment_mode = "wheel_only"\n[windows]\ndeployment_mode = "pyruntime"\n'
     )
     env = WindowsBuildEnvironment(tmp_workspace.app)
     env.dist_dir_path.mkdir(parents=True)

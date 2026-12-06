@@ -220,7 +220,7 @@ They control how the Python runtime environment is delivered to end users.
 
     .. code-block:: toml
 
-        [windows]
+        [app]
         deployment_mode = "pyruntime"
         bundle_pyruntime = true
 

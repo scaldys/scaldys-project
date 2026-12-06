@@ -9,6 +9,7 @@ from scaldys_project.cli.commands.cmd_ci import ci_app
 from scaldys_project.cli.commands.cmd_format import format_app
 from scaldys_project.common.config import FormatConfig
 from scaldys_project.common.docs import check_ci_markdown_drift
+from tests.helpers import write_config
 
 runner = CliRunner()
 
@@ -85,8 +86,9 @@ def test_check_ci_markdown_drift_in_sync():
             "jobs:\n  code_quality:\n    steps:\n      - name: Markdown format check\n        run: uv run mdformat --check README.md\n"
         )
         (root / "README.md").touch()
+        write_config(root)
 
-        # Unconfigured (defaults to README.md) -> matches ci.yml
+        # [format] unconfigured (defaults to README.md) -> matches ci.yml
         assert check_ci_markdown_drift(root) is None
 
         # Explicit config matching ci.yml

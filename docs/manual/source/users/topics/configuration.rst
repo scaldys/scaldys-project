@@ -5,9 +5,15 @@ Configuration
 *************
 
 ``scaldys-project`` reads project-specific build settings from a
-``scaldys-project.toml`` file in the project root.  Every setting has a default, so
-the file is entirely optional — pure-Python projects with packaging files in
-the default location require no configuration at all.
+``scaldys-project.toml`` file in the project root.  The file is **required**:
+there are too many choices (platforms, deployment modes, architectures,
+documentation) for defaults that nobody chose to be safe.  Without it every
+command stops, before doing anything, with a message saying where it looked
+and how to create one.  Only ``--help``, ``init`` and ``config`` run without
+it.
+
+Within the file, ``deployment_mode`` is required too (see
+:ref:`config_required`); every other key and section has a default.
 
 File location
 =============
@@ -16,13 +22,47 @@ Place ``scaldys-project.toml`` alongside ``pyproject.toml`` in your project root
 
     my-project/
         pyproject.toml
-        scaldys-project.toml        ← optional
+        scaldys-project.toml        ← required
         src/
         packaging/windows/
 
 In a uv workspace, a ``scaldys-project.toml`` at the workspace root provides
 defaults that each member's file is merged over, and ``[format]`` is read
-from the root only.  See :ref:`uv_workspaces`.
+from the root only.  A member may rely on the root's file alone.  See
+:ref:`uv_workspaces`.
+
+Creating and showing the file
+=============================
+
+``scaldys-project config new`` asks for the settings, as ``init`` does, and
+writes a ``scaldys-project.toml`` for the project at the current directory:
+the deployment mode, the executable name, the modules to compile, the
+documentation to distribute, the Linux architectures and the Markdown files
+to format.  The other keys are listed in the file, commented out, with their
+defaults.  ``--force`` replaces an existing file.
+
+``scaldys-project config`` shows every setting with the value that applies
+and where it comes from: the project's file (*project*), the workspace root's
+file (*workspace root*), ``[app]`` for a platform key, or the *default*.  It
+also says whether the file is valid; a missing ``deployment_mode`` shows as
+*not set (required)*.  See :ref:`cli_config`.
+
+.. _config_required:
+
+What is required
+================
+
+- **The file.**  For a member of a uv workspace, its own or the workspace
+  root's.  At the root of a virtual workspace (no ``[project]``), the root's
+  file.
+- **deployment_mode**, in ``[app]`` (for every platform), or in each of
+  ``[windows]`` and ``[linux]``.  Setting it for one platform only is an
+  error: the other platform would otherwise be built in a mode nobody
+  chose.  The root of a virtual workspace builds nothing and needs no
+  ``deployment_mode``; its ``[app]`` value is the default of the members.
+
+A file that breaks one of these rules, or holds an invalid value, stops every
+command with the file, the setting and what to change.
 
 Sections
 ========
@@ -123,8 +163,8 @@ build works.
 ---------
 
 Platform-neutral defaults of the application settings. A key of ``[windows]``
-or ``[linux]`` wins over the same key of ``[app]``; a project with only
-``[windows]`` is configured exactly as before ``[app]`` existed.
+or ``[linux]`` wins over the same key of ``[app]``.  ``[app]`` is the usual
+place of the required ``deployment_mode``.
 
 .. code-block:: toml
 
@@ -140,7 +180,7 @@ or ``[linux]`` wins over the same key of ``[app]``; a project with only
      - Default
      - Description
    * - ``deployment_mode``
-     - not set
+     - required (here, or in each platform section)
      - ``"pyinstaller"``, ``"pyruntime"`` or ``"wheel_only"``, for every
        platform that does not set its own (see ``[windows]`` below).
    * - ``bundle_pyruntime``
@@ -185,11 +225,11 @@ distribution options.
        packaging files: Inno Setup script (``.iss``), launcher scripts
        (``.bat``, ``.ps1``), and the optional application icon (``.ico``).
    * - ``deployment_mode``
-     - ``"wheel_only"``
+     - ``[app]``; required in one of the two
      - Controls how the application is packaged for Windows users.
        Three values are supported:
 
-       ``"wheel_only"`` (default)
+       ``"wheel_only"``
            Builds a binary distribution wheel only.  No Windows installer
            is created.  Use this for packages distributed via ``pip`` or
            ``uv`` rather than a setup ``.exe``.  The Inno Setup script and
@@ -259,7 +299,7 @@ Controls the Linux archive (see :ref:`linux_builds`).
        ``install.sh``, ``uninstall.sh`` or ``setup_pyruntime.sh``, which
        replace the templates of scaldys-project. Optional.
    * - ``deployment_mode``
-     - ``[app]``, else ``"wheel_only"``
+     - ``[app]``; required in one of the two
      - As for Windows: ``"pyinstaller"`` archives the frozen executable,
        ``"pyruntime"`` archives the wheels and ``install.sh`` creates the
        environment, ``"wheel_only"`` builds the wheel only.
@@ -358,8 +398,9 @@ comments, see :ref:`scaldys_project_toml_reference`.
 Defaults summary
 ================
 
-If ``scaldys-project.toml`` is absent, or a section / key is missing, the following
-defaults apply:
+When a section or key is missing from ``scaldys-project.toml``, the following
+defaults apply.  The file itself and ``deployment_mode`` have none (see
+:ref:`config_required`):
 
 .. list-table::
    :header-rows: 1
@@ -373,10 +414,12 @@ defaults apply:
      - ``"src"``
    * - ``windows.script_dir``
      - ``"packaging/windows"``
-   * - ``app.*``
+   * - ``app.deployment_mode``
+     - none: required, unless both platforms set their own
+   * - ``app.bundle_pyruntime``, ``app.exe_name``
      - not set (each platform's own default applies)
    * - ``windows.deployment_mode``
-     - ``"wheel_only"``
+     - ``app.deployment_mode``
    * - ``windows.bundle_pyruntime``
      - ``false`` (online installer; only applies in ``pyruntime`` mode)
    * - ``windows.exe_name``
@@ -384,7 +427,7 @@ defaults apply:
    * - ``linux.script_dir``
      - ``"packaging/linux"``
    * - ``linux.deployment_mode``
-     - ``"wheel_only"``
+     - ``app.deployment_mode``
    * - ``linux.bundle_pyruntime``
      - ``false``
    * - ``linux.exe_name``

@@ -22,7 +22,7 @@ produces, in order:
 2. **A Windows distribution** — the exact form depends on the
    ``deployment_mode`` you choose in ``scaldys-project.toml``:
 
-   - **wheel_only** (default): only a binary distribution wheel is produced.  Use this
+   - **wheel_only**: only a binary distribution wheel is produced.  Use this
      for packages distributed via ``pip`` or ``uv``.
    - **pyinstaller**: PyInstaller bundles the application into a
      self-contained directory that runs on any Windows machine without a

@@ -2,12 +2,14 @@
 Build configuration loader for scaldys-project.
 
 Reads project-specific build settings from ``scaldys-project.toml`` in the project root.
-If the file is absent, or a section is missing, all settings fall back to defaults —
-so pure-Python projects with no Cython compilation and standard packaging layouts
-require no configuration file at all.
+The file is required: without it :func:`load_config` raises
+:class:`ConfigNotFoundError`, as scaldys-project would otherwise build with settings
+nobody chose.  ``deployment_mode`` is required too, in ``[app]`` or in each of
+``[windows]`` and ``[linux]``.  Any other missing key or section takes its default.
 
 In a uv workspace, the workspace root's ``scaldys-project.toml`` provides
-defaults that the member's file is merged over (see :func:`load_config`).
+defaults that the member's file is merged over (see :func:`load_config`); a
+member may rely on the root's file alone.
 
 Example ``scaldys-project.toml``::
 
@@ -38,9 +40,39 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+CONFIG_FILE_NAME = "scaldys-project.toml"
 DEPLOYMENT_MODES = ("pyinstaller", "pyruntime", "wheel_only")
 LINUX_ARCHITECTURES = ("x86_64", "aarch64")
 LINUX_ARCHIVES = ("tar.gz",)
+#: The sections of ``scaldys-project.toml``, in the order they are documented.
+SECTIONS = ("app", "cython", "windows", "linux", "docs", "format")
+#: The keys of a platform section that fall back to ``[app]``.
+APP_KEYS = ("deployment_mode", "bundle_pyruntime", "exe_name")
+
+
+class ConfigError(RuntimeError):
+    """Raised when ``scaldys-project.toml`` is missing or holds an invalid setting."""
+
+
+class ConfigNotFoundError(ConfigError):
+    """
+    Raised when a project has no ``scaldys-project.toml``.
+
+    Attributes
+    ----------
+    project_path : Path
+        The project that has no file.
+    workspace_root : Path or None
+        The root of its uv workspace, whose file a member may use, or ``None``.
+    """
+
+    def __init__(self, project_path: Path, workspace_root: Path | None = None) -> None:
+        self.project_path = project_path
+        self.workspace_root = workspace_root
+        places = [str(project_path)]
+        if workspace_root is not None:
+            places.append(f"the workspace root {workspace_root}")
+        super().__init__(f"No {CONFIG_FILE_NAME} found in {' or '.join(places)}.")
 
 
 @dataclass
@@ -228,7 +260,8 @@ class BuildConfig:
     """
     Complete build configuration for a consuming project.
 
-    Populated from ``scaldys-project.toml``; any missing section uses its defaults.
+    Populated from ``scaldys-project.toml``; any missing section uses its defaults,
+    except ``deployment_mode``, which the file must set.
     """
 
     cython: CythonConfig = field(default_factory=CythonConfig)
@@ -267,7 +300,7 @@ def _read_toml(config_file: Path) -> dict:
         with open(config_file, "rb") as f:
             return tomllib.load(f)
     except tomllib.TOMLDecodeError as exc:
-        raise RuntimeError(f"{config_file}: malformed TOML — {exc}") from exc
+        raise ConfigError(f"{config_file}: malformed TOML — {exc}") from exc
 
 
 def _merge_config(root_data: dict, member_data: dict) -> dict:
@@ -293,6 +326,129 @@ def _merge_config(root_data: dict, member_data: dict) -> dict:
     return merged
 
 
+@dataclass
+class ConfigData:
+    """
+    The raw tables of the configuration of a project, before defaults apply.
+
+    Attributes
+    ----------
+    file : Path
+        The file named in error messages: the project's own, else the
+        workspace root's.
+    own_file : Path or None
+        The project's own ``scaldys-project.toml``, if it exists.
+    root_file : Path or None
+        The workspace root's file, for a member of a uv workspace, if it exists.
+    own : dict
+        The tables of the project's own file.
+    root : dict
+        The tables of the workspace root's file.
+    merged : dict
+        The tables that apply: *own* merged over *root*.
+    member : bool
+        Whether the project is a member of a uv workspace other than its root:
+        its ``[format]`` is the root's.
+    """
+
+    file: Path
+    own_file: Path | None
+    root_file: Path | None
+    own: dict
+    root: dict
+    merged: dict
+    member: bool = False
+
+
+def _member_root(project_path: Path, workspace_root: Path | None) -> Path | None:
+    """The workspace root whose file a member falls back to, else ``None``."""
+    if workspace_root is None or workspace_root.resolve() == project_path.resolve():
+        return None
+    return workspace_root
+
+
+def read_config_data(project_path: Path, workspace_root: Path | None = None) -> ConfigData:
+    """
+    Read the ``scaldys-project.toml`` files that apply to a project.
+
+    Parameters
+    ----------
+    project_path : Path
+        Root directory of the project.
+    workspace_root : Path, optional
+        Root of the uv workspace that *project_path* belongs to.
+
+    Returns
+    -------
+    ConfigData
+        The tables of the files, and the merged tables that apply.
+
+    Raises
+    ------
+    ConfigNotFoundError
+        If neither the project nor (for a member) the workspace root has a file.
+    ConfigError
+        If a file is not valid TOML.
+    """
+    own_file = project_path / CONFIG_FILE_NAME
+    root = _member_root(project_path, workspace_root)
+    root_file = root / CONFIG_FILE_NAME if root is not None else None
+    own_exists = own_file.is_file()
+    root_exists = root_file is not None and root_file.is_file()
+    if not own_exists and not root_exists:
+        raise ConfigNotFoundError(project_path, root)
+    own = _read_toml(own_file) if own_exists else {}
+    root_data = _read_toml(root_file) if root_file is not None and root_exists else {}
+    merged = _merge_config(root_data, own) if root is not None else own
+    file = own_file if own_exists or root_file is None else root_file
+    return ConfigData(
+        file=file,
+        own_file=own_file if own_exists else None,
+        root_file=root_file if root_exists else None,
+        own=own,
+        root=root_data,
+        merged=merged,
+        member=root is not None,
+    )
+
+
+def is_virtual_root(path: Path) -> bool:
+    """
+    Whether *path* is the root of a virtual uv workspace (no ``[project]``).
+
+    Such a root builds nothing: its file holds defaults for the members and
+    ``[format]``, so it needs no ``deployment_mode``.
+    """
+    pyproject = path / "pyproject.toml"
+    if not pyproject.is_file():
+        return False
+    try:
+        with open(pyproject, "rb") as f:
+            data = tomllib.load(f)
+    except (OSError, tomllib.TOMLDecodeError):
+        return False
+    return "project" not in data and "workspace" in data.get("tool", {}).get("uv", {})
+
+
+def _check_deployment_mode_set(config_file: Path, data: dict) -> None:
+    """Raise unless ``deployment_mode`` is set in ``[app]`` or in every platform section."""
+    if "deployment_mode" in data.get("app", {}):
+        return
+    unset = [s for s in ("windows", "linux") if "deployment_mode" not in data.get(s, {})]
+    if not unset:
+        return
+    modes = "'pyinstaller', 'pyruntime' or 'wheel_only'"
+    if len(unset) == 2:
+        detail = "it is not set"
+    else:
+        other = "linux" if unset == ["windows"] else "windows"
+        detail = f"[{other}] sets it, but [{unset[0]}] does not and [app] does not either"
+    raise ConfigError(
+        f"{config_file}: deployment_mode is required, and {detail}. Set it in [app] "
+        f"(for every platform), or in each of [windows] and [linux]: {modes}."
+    )
+
+
 def load_config(project_path: Path, workspace_root: Path | None = None) -> BuildConfig:
     """
     Load build configuration from ``scaldys-project.toml``.
@@ -305,21 +461,26 @@ def load_config(project_path: Path, workspace_root: Path | None = None) -> Build
         Root of the uv workspace that *project_path* belongs to.  When given
         and different from *project_path*, the root ``scaldys-project.toml``
         provides the defaults, the member file is merged over it section by
-        section, and ``[format]`` is read from the root only.
+        section, and ``[format]`` is read from the root only.  A member without
+        a file of its own uses the root's.
 
     Returns
     -------
     BuildConfig
-        Fully populated configuration.  Missing sections fall back to defaults.
-    """
-    config_file = project_path / "scaldys-project.toml"
-    data = _read_toml(config_file)
+        Fully populated configuration.  Missing keys and sections fall back to
+        defaults.
 
-    if workspace_root is not None and workspace_root.resolve() != project_path.resolve():
-        root_file = workspace_root / "scaldys-project.toml"
-        data = _merge_config(_read_toml(root_file), data)
-        if not config_file.exists():
-            config_file = root_file
+    Raises
+    ------
+    ConfigNotFoundError
+        If there is no ``scaldys-project.toml`` for the project.
+    ConfigError
+        If ``deployment_mode`` is not set (except at a virtual workspace root),
+        or a setting is invalid.
+    """
+    raw = read_config_data(project_path, workspace_root)
+    config_file = raw.file
+    data = raw.merged
 
     cython_data = data.get("cython", {})
     app_data = data.get("app", {})
@@ -342,9 +503,11 @@ def load_config(project_path: Path, workspace_root: Path | None = None) -> Build
         _check_deployment_mode(config_file, section, section_data.get("deployment_mode"))
         _check_exe_name(config_file, section, section_data.get("exe_name"))
     _check_linux(config_file, linux_data)
+    if not is_virtual_root(project_path):
+        _check_deployment_mode_set(config_file, data)
     extras = app_data.get("bundle_extras", [])
     if not isinstance(extras, list) or not all(isinstance(e, str) and e for e in extras):
-        raise RuntimeError(
+        raise ConfigError(
             f"{config_file}: [app] bundle_extras must be a list of extra names, got {extras!r}"
         )
 
@@ -383,10 +546,48 @@ def load_config(project_path: Path, workspace_root: Path | None = None) -> Build
     )
 
 
+#: Where a setting comes from (see :func:`setting_source`).
+SOURCE_PROJECT = "project"
+SOURCE_ROOT = "workspace root"
+SOURCE_APP = "[app]"
+SOURCE_DEFAULT = "default"
+
+
+def setting_source(raw: ConfigData, section: str, key: str) -> str:
+    """
+    Return where the value of *key* in *section* comes from.
+
+    Parameters
+    ----------
+    raw : ConfigData
+        The files of the project, from :func:`read_config_data`.
+    section : str
+        The section, e.g. ``"windows"``.
+    key : str
+        The key, e.g. ``"deployment_mode"``.
+
+    Returns
+    -------
+    str
+        :data:`SOURCE_PROJECT` (the project's own file), :data:`SOURCE_ROOT`
+        (the workspace root's file), :data:`SOURCE_APP` (a platform key
+        taken from ``[app]``, of either file) or :data:`SOURCE_DEFAULT`.
+    """
+    own = raw.own.get(section, {})
+    root = raw.root.get(section, {})
+    if (section != "format" or not raw.member) and key in own:
+        return SOURCE_PROJECT
+    if key in root:
+        return SOURCE_ROOT
+    if section in ("windows", "linux") and key in APP_KEYS and key in raw.merged.get("app", {}):
+        return SOURCE_APP
+    return SOURCE_DEFAULT
+
+
 def _check_deployment_mode(config_file: Path, section: str, mode: object) -> None:
     """Raise when *mode*, set in *section*, is not a deployment mode."""
     if mode is not None and mode not in DEPLOYMENT_MODES:
-        raise RuntimeError(
+        raise ConfigError(
             f"{config_file}: [{section}] deployment_mode must be "
             f"'pyinstaller', 'pyruntime', or 'wheel_only', got '{mode}'"
         )
@@ -401,7 +602,7 @@ def _check_exe_name(config_file: Path, section: str, exe_name: object) -> None:
         or any(c in exe_name for c in '/\\:*?"<>|')
         or exe_name.lower().endswith(".exe")
     ):
-        raise RuntimeError(
+        raise ConfigError(
             f"{config_file}: [{section}] exe_name must be a non-empty file base name "
             f"without path separators or '.exe' suffix, got {exe_name!r}"
         )
@@ -411,20 +612,20 @@ def _check_linux(config_file: Path, linux: dict) -> None:
     """Raise when a key of ``[linux]`` has a value scaldys-project cannot build."""
     archive = linux.get("archive", "tar.gz")
     if archive not in LINUX_ARCHIVES:
-        raise RuntimeError(f"{config_file}: [linux] archive must be 'tar.gz', got {archive!r}")
+        raise ConfigError(f"{config_file}: [linux] archive must be 'tar.gz', got {archive!r}")
     architectures = linux.get("architectures", list(LINUX_ARCHITECTURES))
     if (
         not isinstance(architectures, list)
         or not architectures
         or any(a not in LINUX_ARCHITECTURES for a in architectures)
     ):
-        raise RuntimeError(
+        raise ConfigError(
             f"{config_file}: [linux] architectures must be a non-empty list of "
             f"'x86_64' and 'aarch64', got {architectures!r}"
         )
     manylinux = linux.get("manylinux", "2_28")
     if not isinstance(manylinux, str) or not re.fullmatch(r"\d+_\d+", manylinux):
-        raise RuntimeError(
+        raise ConfigError(
             f"{config_file}: [linux] manylinux must be a glibc version such as '2_28', "
             f"got {manylinux!r}"
         )

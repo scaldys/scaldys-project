@@ -78,7 +78,8 @@ def test_build_pyruntime_uses_name_from_pyproject(tmp_path):
         '[project]\nname = "my-app"\nversion = "1.2.3"\n', encoding="utf-8"
     )
     (tmp_path / "scaldys-project.toml").write_text(
-        '[windows]\ndeployment_mode = "pyruntime"\nbundle_pyruntime = true\n', encoding="utf-8"
+        '[app]\ndeployment_mode = "wheel_only"\n[windows]\ndeployment_mode = "pyruntime"\nbundle_pyruntime = true\n',
+        encoding="utf-8",
     )
     (tmp_path / ".python-version").write_text("3.13\n")
 
@@ -121,7 +122,8 @@ def _setup_mock_project(tmp_path: Path):
         '[project]\nname = "my-app"\nversion = "1.0.0"\n', encoding="utf-8"
     )
     (tmp_path / "scaldys-project.toml").write_text(
-        '[windows]\ndeployment_mode = "wheel_only"\n', encoding="utf-8"
+        '[app]\ndeployment_mode = "wheel_only"\n[windows]\ndeployment_mode = "wheel_only"\n',
+        encoding="utf-8",
     )
     # Docs
     (tmp_path / "docs" / "manual" / "source").mkdir(parents=True)

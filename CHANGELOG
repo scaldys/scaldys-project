@@ -23,6 +23,20 @@
       else the one Python was built with) and for ``Python.h``, and names the
       packages to install. A container build needs neither: the manylinux
       images have both.
+    - ``scaldys-project config`` shows the configuration that applies: a panel
+      with the project, its ``scaldys-project.toml`` (and the workspace root's)
+      and whether it is valid, then a table of every setting with its value and
+      where it comes from (the project, the workspace root, ``[app]`` or the
+      default). A required ``deployment_mode`` that nothing sets shows as
+      ``not set (required)``. ``--package`` and ``--all-packages`` show
+      workspace members.
+    - ``scaldys-project config new`` creates a ``scaldys-project.toml``
+      interactively, as ``init`` does: the deployment mode (no default; a
+      member is offered the root's), the executable name, the Cython modules
+      (checked against the source root), the documentation units (the ones
+      found are proposed), the Linux architectures and the Markdown files to
+      format. It shows a summary before writing, lists the other keys commented
+      out with their defaults, and keeps an existing file unless ``--force``.
 
 **Changed**:
     - The terminal shows the full command of every step before it runs, as
@@ -32,6 +46,22 @@
       ``init`` and the ``docker run`` of a container build, as ``ci``,
       ``format`` and ``test`` already did. Arguments with spaces are quoted for
       the platform's shell, so a command can be copied and run by hand.
+    - ``scaldys-project.toml`` is required, and so is ``deployment_mode`` in it.
+      **Breaking change for consuming projects.** Every command, except
+      ``--help``, ``init`` and ``config``, now stops before doing anything when
+      the project has no ``scaldys-project.toml`` (a workspace member may use
+      the root's), and says where it looked and how to create one. The file
+      must set ``deployment_mode`` in ``[app]``, or in each of ``[windows]``
+      and ``[linux]``: setting it for one platform only is an error. It used to
+      default to ``wheel_only``, which built a platform in a mode nobody chose.
+      The root of a virtual workspace needs its file but no
+      ``deployment_mode``. An invalid file stops every command the same way,
+      with the setting to change. Existing projects: add ``[app]
+      deployment_mode = "..."`` (or run ``scaldys-project config new``).
+    - ``init`` writes the chosen deployment mode to ``[app]`` of the new
+      project's ``scaldys-project.toml``, also when it is ``wheel_only``.
+    - The ``scaldys-project.toml`` of this repository sets ``deployment_mode``
+      in ``[app]``, and its comments say what is required.
 
 **Docs**:
     - The help page, the quickstart and the logging section of the CLI
@@ -42,6 +72,15 @@
       ``compiled_modules`` in ``scaldys-project.toml`` say that compiling
       needs a C compiler; the architecture overview lists
       ``compiler_check.py``.
+    - The configuration reference says the file and ``deployment_mode`` are
+      required, has a section on what is required and one on ``config`` and
+      ``config new``; the CLI reference documents both commands, the message
+      of a missing file and the full command tree (with ``build linux``,
+      ``build platforms`` and ``clean linux``). The quickstart starts with
+      ``config new``; the examples of the uv workspace, Windows executable and
+      installer pages set ``deployment_mode`` in ``[app]``; the architecture
+      overview describes ``config_guard.py``, ``cmd_config.py`` and
+      ``config_file.py``.
 
 
 [0.40.0] - 2026-12-05

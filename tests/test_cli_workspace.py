@@ -8,6 +8,7 @@ from typer.testing import CliRunner
 
 from scaldys_project.cli.cli import app
 from tests.conftest import make_member
+from tests.helpers import write_config
 
 runner = CliRunner()
 
@@ -246,6 +247,7 @@ def test_summary_standalone_project(tmp_path, monkeypatch):
     (project / "pyproject.toml").write_text(
         '[project]\nname = "solo"\nversion = "3.4.5"\n', encoding="utf-8"
     )
+    write_config(project)
     monkeypatch.chdir(project)
     with patch("scaldys_project.cli.commands.cmd_clean.WindowsBuilder"):
         result = runner.invoke(app, ["clean", "all"])

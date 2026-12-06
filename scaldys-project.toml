@@ -1,7 +1,10 @@
 # scaldys-project.toml — scaldys-project project configuration
 #
-# This file is read by scaldys-project at build time.  Every setting has a
-# default, so the file is entirely optional.  It lists every available option,
+# This file is read by every scaldys-project command, which stops without it:
+# create one with `scaldys-project config new`, and show the settings that
+# apply with `scaldys-project config`.  deployment_mode is required, in [app]
+# or in each of [windows] and [linux]; every other setting has a default.
+# This file lists every available option,
 # documented, so that the complete configuration surface is visible without
 # consulting the manual; the manual's "Full Reference" page includes this file.
 #
@@ -122,15 +125,16 @@ public_doc_dirs = []
 #
 # deployment_mode, bundle_pyruntime and exe_name for every platform: they are
 # described under [windows] below.  A key of [windows] or [linux] wins over
-# the same key here; a project with only [windows] behaves as if [app] were
-# absent.
+# the same key here.
 #
-# If the [app] section is omitted entirely, [windows] and [linux] apply alone.
+# deployment_mode is required: set it here, for every platform, or in each of
+# [windows] and [linux].  Without it every command stops with an error.
 #
-# Not applicable to scaldys-project: it is not packaged as an application.
+# scaldys-project is a developer tool installed with pip/uv, not packaged as
+# an application: wheel_only on every platform.
 
-# [app]
-# deployment_mode = "pyinstaller"
+[app]
+deployment_mode = "wheel_only"
 # bundle_pyruntime = false
 # exe_name = "myapp"
 
@@ -169,8 +173,9 @@ public_doc_dirs = []
 # In wheel_only mode none of the above files are required.
 #
 # scaldys-project is a developer tool installed via pip/uv, not distributed
-# as a Windows end-user installer.  No .iss or launcher scripts are needed.
-# deployment_mode = "wheel_only" below disables those compliance requirements.
+# as a Windows end-user installer.  No .iss or launcher scripts are needed:
+# deployment_mode = "wheel_only" in [app] disables those compliance
+# requirements.
 
 [windows]
 
@@ -255,9 +260,9 @@ public_doc_dirs = []
 #   The bundle_pyruntime key is ignored in this mode.
 #   Compliance check does NOT require .iss / launcher scripts.
 #
-# Default: "wheel_only" (or the value of [app])
+# Required: here, or in [app] for every platform (as in this file).
 #
-deployment_mode = "wheel_only"
+# deployment_mode = "wheel_only"
 
 # bundle_pyruntime
 #
@@ -311,9 +316,10 @@ deployment_mode = "wheel_only"
 # uninstall.sh, and the portable tree it is made from.
 #
 # deployment_mode, bundle_pyruntime and exe_name work as in [windows] and
-# fall back to [app]; deployment_mode defaults to "wheel_only".
+# fall back to [app]; deployment_mode is required, here or in [app].
 #
-# If the [linux] section is omitted entirely, all defaults below apply.
+# If the [linux] section is omitted entirely, all defaults below apply, and
+# deployment_mode comes from [app].
 #
 # Not applicable to scaldys-project: it is not packaged as an application.
 

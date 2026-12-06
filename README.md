@@ -5,7 +5,7 @@ pipeline for Python projects. A single command takes your source code through Sp
 documentation, optional Cython compilation, and — depending on the chosen
 deployment mode — one of three distribution strategies:
 
-- **wheel_only** (default) — binary wheel only, no installer (for
+- **wheel_only** — binary wheel only, no installer (for
   pip-installable apps)
 - **pyinstaller** — PyInstaller exe + Inno Setup installer
 - **pyruntime** — binary wheel + Inno Setup installer with a managed Python
@@ -29,6 +29,11 @@ scaldys-project init
 `scaldys-template` provides a ready-to-use scaffold with `scaldys-project`
 already integrated: packaging scripts, Sphinx documentation, CI/CD workflows,
 and a working `scaldys-project.toml`.
+
+Every command needs a `scaldys-project.toml`, which sets at least the deployment
+mode. In an existing project, create it interactively with
+`scaldys-project config new`; `scaldys-project config` shows the settings that
+apply.
 
 For a full guide on using and integrating `scaldys-project` in your project, see
 the [user documentation](https://scaldys.github.io/scaldys-project/).

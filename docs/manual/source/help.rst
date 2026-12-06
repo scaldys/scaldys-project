@@ -83,6 +83,7 @@ When reporting a bug, include:
 
 - The full command you ran.
 - The output with ``--verbose`` enabled.
+- The configuration that applies: the output of ``scaldys-project config``.
 - Your Python version (``python --version``), OS version, and
   ``scaldys-project`` version (``scaldys-project --version`` if available,
   otherwise check ``pyproject.toml``).

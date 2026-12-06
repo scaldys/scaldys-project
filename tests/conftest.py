@@ -66,7 +66,7 @@ def make_member(
     if main:
         _write(path / "src" / pkg / "__main__.py", "print('hello')\n")
     _write(path / "tests" / "test_dummy.py", "def test_ok():\n    pass\n")
-    _write(path / "scaldys-project.toml", f'[windows]\ndeployment_mode = "{mode}"\n')
+    _write(path / "scaldys-project.toml", f'[app]\ndeployment_mode = "{mode}"\n')
     return path
 
 

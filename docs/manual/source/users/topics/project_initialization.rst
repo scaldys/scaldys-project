@@ -103,9 +103,10 @@ Build configuration
    * - Prompt
      - Notes
    * - **Deployment mode**
-     - Selects the Windows packaging strategy written to
-       ``scaldys-project.toml``.  Choices: ``wheel_only`` (default),
-       ``pyinstaller``, ``pyruntime``.  See :ref:`windows_exe` for details.
+     - Selects the packaging strategy, written to ``[app] deployment_mode``
+       of ``scaldys-project.toml`` (it is required, for every platform).
+       Choices: ``wheel_only`` (the proposed answer), ``pyinstaller``,
+       ``pyruntime``.  See :ref:`windows_exe` for details.
 
 Output & post-init actions
 ---------------------------

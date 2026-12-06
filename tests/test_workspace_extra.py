@@ -17,6 +17,7 @@ from scaldys_project.common.compile_runner import _load_cython_config
 from scaldys_project.common.workspace import find_workspace
 from scaldys_project.windows.builder import Compiler, WindowsBuildEnvironment, WindowsBuilder
 from tests.conftest import make_member
+from tests.helpers import write_config
 
 runner = CliRunner()
 
@@ -57,6 +58,7 @@ def test_non_virtual_root_is_default_target(tmp_workspace, monkeypatch):
 def test_standalone_environment_has_no_member(tmp_path):
     """workspace_member is None outside a workspace."""
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "solo"\nversion = "1.0"\n')
+    write_config(tmp_path)
     assert WindowsBuildEnvironment(tmp_path).workspace_member is None
 
 
@@ -68,6 +70,7 @@ def test_standalone_environment_has_no_member(tmp_path):
 def test_run_for_targets_single_target_has_summary_no_header(tmp_path):
     """One target: no header, but the summary table is still printed."""
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "solo"\nversion = "0.1.0"\n')
+    write_config(tmp_path)
     calls = []
     with patch("scaldys_project.cli.utils.console.print") as printed:
         run_for_targets([tmp_path], calls.append, title="Build")
@@ -109,10 +112,12 @@ def test_project_version_fallbacks(tmp_path):
 
     assert _project_version(tmp_path) == "-"
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "x"\ndynamic = ["version"]\n')
+    write_config(tmp_path)
     assert _project_version(tmp_path) == "-"
     (tmp_path / "pyproject.toml").write_text("not = [valid")
     assert _project_version(tmp_path) == "-"
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "x"\nversion = "2.0"\n')
+    write_config(tmp_path)
     assert _project_version(tmp_path) == "2.0"
 
 
@@ -162,9 +167,7 @@ def test_compile_runner_uses_root_defaults(tmp_workspace, monkeypatch):
 def test_compile_runner_standalone(tmp_path, monkeypatch):
     """Outside a workspace the runner reads only the project's own file."""
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "solo"\nversion = "1"\n')
-    (tmp_path / "scaldys-project.toml").write_text(
-        '[cython]\ncompiled_modules = ["solo.x"]\nsource_root = "lib"\n'
-    )
+    write_config(tmp_path, '[cython]\ncompiled_modules = ["solo.x"]\nsource_root = "lib"\n')
     monkeypatch.chdir(tmp_path)
     assert _load_cython_config() == (["solo.x"], "lib")
 
@@ -173,7 +176,7 @@ def test_member_without_config_file_uses_root(tmp_workspace):
     """A member with no scaldys-project.toml takes every setting from the root."""
     (tmp_workspace.lib / "scaldys-project.toml").unlink()
     (tmp_workspace.root / "scaldys-project.toml").write_text(
-        '[windows]\ndeployment_mode = "wheel_only"\nscript_dir = "win"\n'
+        '[app]\ndeployment_mode = "wheel_only"\n[windows]\ndeployment_mode = "wheel_only"\nscript_dir = "win"\n'
     )
     env = WindowsBuildEnvironment(tmp_workspace.lib)
     assert env.config.windows.script_dir == "win"
@@ -197,6 +200,7 @@ def test_license_files_legacy_table(tmp_workspace):
 def test_find_wheel_normalises_name_and_version(tmp_path):
     """_find_wheel matches the PEP 427 file name of a dotted/hyphenated project."""
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "My.Pkg-Name"\nversion = "1.0"\n')
+    write_config(tmp_path)
     env = WindowsBuildEnvironment(tmp_path)
     out = tmp_path / "dist"
     out.mkdir()
@@ -248,6 +252,7 @@ def test_format_python_runs_at_workspace_root(tmp_workspace, monkeypatch):
 def test_ci_lint_runs_at_project_root_outside_workspace(tmp_path, monkeypatch):
     """Outside a workspace, ci runs at the project root, also from a subfolder."""
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "solo"\nversion = "1"\n')
+    write_config(tmp_path)
     (tmp_path / "src").mkdir()
     monkeypatch.chdir(tmp_path / "src")
     with patch("scaldys_project.cli.commands.cmd_ci.subprocess.run") as run:
@@ -297,6 +302,7 @@ def test_ci_doclint_without_docs_in_workspace(tmp_workspace, monkeypatch):
 def test_test_outside_workspace(tmp_path, monkeypatch):
     """Outside a workspace, test runs plain pytest in the cwd; --package is an error."""
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "solo"\nversion = "1"\n')
+    write_config(tmp_path)
     monkeypatch.chdir(tmp_path)
     with patch("scaldys_project.cli.commands.cmd_test.subprocess.run") as run:
         run.return_value.returncode = 0
@@ -345,6 +351,7 @@ def test_publish_one_checks(tmp_path):
 def test_publish_outside_workspace(tmp_path, monkeypatch):
     """Outside a workspace, publish acts on the project root."""
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "solo"\nversion = "1"\n')
+    write_config(tmp_path)
     monkeypatch.chdir(tmp_path)
     with patch("scaldys_project.cli.commands.cmd_publish._publish_one") as publish_one:
         assert runner.invoke(app, ["publish"]).exit_code == 0
@@ -426,7 +433,7 @@ def test_cli_build_windows_all_packages_real(tmp_workspace, monkeypatch):
     (root / "packages" / "wsplugin" / "LICENSE").write_text("MIT\n")
     # The app is a library here too, so no PyInstaller / Inno Setup is needed.
     (tmp_workspace.app / "scaldys-project.toml").write_text(
-        '[windows]\ndeployment_mode = "wheel_only"\n'
+        '[app]\ndeployment_mode = "wheel_only"\n[windows]\ndeployment_mode = "wheel_only"\n'
     )
     monkeypatch.chdir(root)
     result = runner.invoke(app, ["build", "windows", "--all-packages"])

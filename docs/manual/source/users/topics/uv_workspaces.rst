@@ -24,7 +24,7 @@ own ``src/``, ``tests/``, ``docs/`` and ``packaging/`` folders::
     my-workspace/
         pyproject.toml              ← [tool.uv.workspace], root dev group
         .python-version             ← shared by all members
-        scaldys-project.toml        ← optional workspace-wide defaults
+        scaldys-project.toml        ← workspace-wide defaults (or one per member)
         uv.lock
         packages/
             store/                  ← library (wheel_only)
@@ -144,9 +144,17 @@ root:
 - **[format]** is workspace-wide and is read from the root file only.  Its
   paths are relative to the root.
 
+A configuration is required (see :ref:`configuration`): a member needs its
+own ``scaldys-project.toml`` or the root's, and the merged result must set
+``deployment_mode`` (in ``[app]``, or in each of ``[windows]`` and
+``[linux]``).  The root of a virtual workspace needs its own file, for the
+commands run there (``ci``, ``format``, ``config``), but no
+``deployment_mode``: it builds nothing.  ``scaldys-project config`` in a
+member shows which settings come from the member and which from the root.
+
 Example: the root sets ``[docs] public_doc_dirs = ["manual"]`` and
 ``[cython] source_root = "src"`` for everyone; each member only sets its
-``[windows] deployment_mode``.
+``[app] deployment_mode``.
 
 Internal dependencies and constraints
 =====================================
@@ -280,7 +288,7 @@ the command-line entry point that discovers them as plugins:
 .. code-block:: toml
 
     # packages/my-suite/scaldys-project.toml
-    [windows]
+    [app]
     deployment_mode = "pyinstaller"
     exe_name = "suite"
 

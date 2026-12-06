@@ -67,12 +67,23 @@ Prerequisites (existing project)
 Step 1 — Create scaldys-project.toml
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-For a pure-Python project with packaging files in the default location
-(``packaging/windows/``), no configuration file is needed — skip to Step 2.
+Every project needs a ``scaldys-project.toml``: without it, every
+``scaldys-project`` command stops.  Create it interactively in the project
+root::
 
-For anything else, create ``scaldys-project.toml`` in your project root:
+    uv run scaldys-project config new
+
+It asks for the deployment mode (required), the modules to compile with
+Cython, the documentation to distribute and a few more settings, and writes
+the file.  ``uv run scaldys-project config`` then shows every setting and
+where it comes from.
+
+You can also write it by hand; ``deployment_mode`` is the one required key:
 
 .. code-block:: toml
+
+    [app]
+    deployment_mode = "pyinstaller"   # or "pyruntime" or "wheel_only"
 
     [cython]
     compiled_modules = [
@@ -82,7 +93,6 @@ For anything else, create ``scaldys-project.toml`` in your project root:
 
     [windows]
     script_dir = "packaging/windows"
-    deployment_mode = "pyinstaller"   # or "pyruntime" or "wheel_only"
 
 See :ref:`configuration` for the full configuration reference.  Compiling
 modules with Cython needs a C compiler (on Windows, the Microsoft C++ Build

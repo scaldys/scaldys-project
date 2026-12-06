@@ -4,6 +4,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import tomllib
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -385,15 +386,39 @@ def _post_process(root: Path, params: dict[str, Any]) -> None:
         )
         toml.write_text(text, encoding="utf-8")
 
-    # 3. scaldys-project.toml: deployment_mode (only when not the default)
-    sp_toml = root / "scaldys-project.toml"
-    if sp_toml.exists() and params["deployment_mode"] != "pyinstaller":
-        text = sp_toml.read_text(encoding="utf-8")
-        text = text.replace(
-            'deployment_mode = "pyinstaller"',
-            f'deployment_mode = "{params["deployment_mode"]}"',
-        )
-        sp_toml.write_text(text, encoding="utf-8")
+    # 3. scaldys-project.toml: the chosen deployment_mode, in [app]
+    _set_deployment_mode(root / "scaldys-project.toml", params["deployment_mode"])
+
+
+_DEPLOYMENT_MODE_LINE = re.compile(r'^(\s*deployment_mode\s*=\s*)"[^"]*"', re.MULTILINE)
+_APP_HEADER = re.compile(r"^\[app\][ \t]*(#.*)?$", re.MULTILINE)
+
+
+def _set_deployment_mode(sp_toml: Path, mode: str) -> None:
+    """
+    Make *sp_toml* set *mode* as the ``deployment_mode`` of every platform.
+
+    Every active ``deployment_mode`` line of the template takes *mode*; when
+    ``[app]`` does not set it, it is added there (``[app]`` is created at the
+    top of the file if needed), since scaldys-project requires it.  Without a
+    file in the template, a minimal one is written.
+    """
+    if not sp_toml.exists():
+        sp_toml.write_text(f'[app]\ndeployment_mode = "{mode}"\n', encoding="utf-8")
+        return
+    text = _DEPLOYMENT_MODE_LINE.sub(rf'\g<1>"{mode}"', sp_toml.read_text(encoding="utf-8"))
+    try:
+        app = tomllib.loads(text).get("app", {})
+    except tomllib.TOMLDecodeError:
+        app = {}
+    if "deployment_mode" not in app:
+        line = f'deployment_mode = "{mode}"'
+        header = _APP_HEADER.search(text)
+        if header:
+            text = f"{text[: header.end()]}\n{line}{text[header.end() :]}"
+        else:
+            text = f"[app]\n{line}\n\n{text}"
+    sp_toml.write_text(text, encoding="utf-8")
 
 
 # ── Post-init actions ─────────────────────────────────────────────────────────
