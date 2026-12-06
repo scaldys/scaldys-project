@@ -12,6 +12,7 @@ from scaldys_project.cli.utils import (
     resolve_targets_or_exit,
     run_for_targets,
 )
+from scaldys_project.common.utils import log_command
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +20,7 @@ _PYTEST_ARGS = ["-v", "--durations=0", "--cov", "--cov-report=xml"]
 
 
 def _run(cmd: list[str], cwd: Path) -> None:
-    logger.info(f"  [dim]Command: {' '.join(cmd)}[/dim]")
+    log_command(cmd, cwd=cwd)
     result = subprocess.run(cmd, cwd=cwd, check=False)
     if result.returncode != 0:
         raise typer.Exit(result.returncode)

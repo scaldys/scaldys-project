@@ -1,7 +1,13 @@
+import logging
+import os
 import tempfile
 from pathlib import Path
 
+import pytest
+
 from scaldys_project.common.utils import (
+    format_command,
+    log_command,
     safe_copy,
     safe_empty_dir,
     safe_rename,
@@ -86,3 +92,32 @@ def test_safe_rename_overwrites_existing_destination():
         safe_rename(src, dst)
         assert not src.exists()
         assert dst.read_text() == "new content"
+
+
+def test_format_command_plain_arguments():
+    """format_command joins simple arguments with spaces."""
+    assert format_command(["uv", "build", "--wheel"]) == "uv build --wheel"
+
+
+def test_format_command_quotes_arguments_with_spaces():
+    """format_command quotes arguments with spaces so the line can be pasted."""
+    line = format_command(["git", "commit", "-m", "initial commit", Path("a b")])
+    expected = 'git commit -m "initial commit" "a b"'
+    if os.name != "nt":
+        expected = "git commit -m 'initial commit' 'a b'"
+    assert line == expected
+
+
+def test_log_command_shows_full_command_and_cwd(caplog: pytest.LogCaptureFixture):
+    """log_command logs the whole command and the working directory."""
+    with caplog.at_level(logging.INFO):
+        log_command(["sphinx-build", "-b", "html", "src", "out"], cwd=Path("docs"))
+    assert "Command: sphinx-build -b html src out" in caplog.text
+    assert f"(in {Path('docs')})" in caplog.text
+
+
+def test_log_command_escapes_rich_markup(caplog: pytest.LogCaptureFixture):
+    """log_command escapes square brackets so Rich does not eat them."""
+    with caplog.at_level(logging.INFO):
+        log_command(["pip", "install", "pkg[extra]"])
+    assert r"pkg\[extra]" in caplog.text

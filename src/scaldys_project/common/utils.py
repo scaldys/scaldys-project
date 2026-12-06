@@ -12,17 +12,61 @@ The ``safe_*`` functions follow a consistent contract:
 
 import logging
 import os
+import shlex
 import shutil
 import stat
+import subprocess
 import tempfile
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from subprocess import CalledProcessError, run
 from typing import Any
 
+from rich.markup import escape as markup_escape
+
 logger = logging.getLogger(__name__)
+
+
+def format_command(cmd: Sequence[str | os.PathLike[str]]) -> str:
+    """
+    Return *cmd* as one command line, quoted for the current platform's shell.
+
+    Arguments containing spaces or special characters are quoted, so the
+    line can be copied and run as is.
+
+    Parameters
+    ----------
+    cmd : sequence of str or path-like
+        The command and its arguments.
+
+    Returns
+    -------
+    str
+        The command line.
+    """
+    parts = [os.fspath(part) for part in cmd]
+    if os.name == "nt":
+        return subprocess.list2cmdline(parts)
+    return shlex.join(parts)
+
+
+def log_command(cmd: Sequence[str | os.PathLike[str]], cwd: Path | None = None) -> None:
+    """
+    Show the full command about to run in the terminal feedback.
+
+    Parameters
+    ----------
+    cmd : sequence of str or path-like
+        The command and its arguments.
+    cwd : Path, optional
+        The working directory the command runs in, shown when given.
+    """
+    line = f"  [dim]Command: {markup_escape(format_command(cmd))}"
+    if cwd is not None:
+        line += f"  (in {markup_escape(str(cwd))})"
+    logger.info(line + "[/dim]")
 
 
 def get_safe_temp_dir(path: Path) -> Path:

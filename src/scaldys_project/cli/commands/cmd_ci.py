@@ -9,6 +9,7 @@ from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn, TimeEl
 from scaldys_project.cli.utils import console, current_workspace, workspace_root
 from scaldys_project.common.config import load_config
 from scaldys_project.common.docs import check_ci_markdown_drift, get_markdown_target_files
+from scaldys_project.common.utils import log_command
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +21,7 @@ ci_app = typer.Typer(
 
 def _run(cmd: list[str], *, quiet: bool = False) -> None:
     """Run a subprocess at the workspace (or project) root; raise typer.Exit on failure."""
-    logger.info(f"  [dim]Command: {' '.join(cmd)}[/dim]")
+    log_command(cmd)
     result = subprocess.run(cmd, cwd=workspace_root(), capture_output=True, text=True, check=False)
     if not quiet:
         output = (result.stdout + result.stderr).strip()
@@ -33,7 +34,7 @@ def _run(cmd: list[str], *, quiet: bool = False) -> None:
 
 def _run_format_diff(cmd: list[str]) -> None:
     """Run a format --diff command; show affected file names instead of full diffs."""
-    logger.info(f"  [dim]Command: {' '.join(cmd)}[/dim]")
+    log_command(cmd)
     result = subprocess.run(cmd, cwd=workspace_root(), capture_output=True, text=True, check=False)
     output = result.stdout + result.stderr
 

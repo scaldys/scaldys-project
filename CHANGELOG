@@ -8,6 +8,19 @@
     Docs       for any documentation changes
 
 
+[Unreleased]
+------------
+
+**Changed**:
+    - The terminal shows the full command of every step before it runs, as
+      ``Command: ...``: the build steps (Cython, PyInstaller, ``uv build``,
+      sphinx-build, Inno Setup, the PythonRuntime ``uv`` steps, auditwheel,
+      ``pip download``), ``publish``, the ``git`` and ``uv sync`` steps of
+      ``init`` and the ``docker run`` of a container build, as ``ci``,
+      ``format`` and ``test`` already did. Arguments with spaces are quoted for
+      the platform's shell, so a command can be copied and run by hand.
+
+
 [0.40.0] - 2026-12-05
 ---------------------
 

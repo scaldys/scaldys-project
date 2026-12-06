@@ -11,6 +11,7 @@ from scaldys_project.cli.utils import (
     resolve_targets_or_exit,
     run_for_targets,
 )
+from scaldys_project.common.utils import log_command
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +63,7 @@ def _publish_one(project_root: Path, test: bool) -> None:
     if test:
         cmd += ["--index", "testpypi"]
 
+    log_command(cmd)
     result = subprocess.run(cmd, cwd=project_root, check=False)  # Verified fix for PLW1510
     if result.returncode != 0:
         raise typer.Exit(result.returncode)

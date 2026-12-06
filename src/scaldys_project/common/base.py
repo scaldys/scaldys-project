@@ -9,7 +9,12 @@ from subprocess import CalledProcessError, run
 from typing import Any
 
 from scaldys_project.common.config import BuildConfig, load_config
-from scaldys_project.common.utils import safe_empty_dir, safe_rmtree, safe_unlink
+from scaldys_project.common.utils import (
+    log_command,
+    safe_empty_dir,
+    safe_rmtree,
+    safe_unlink,
+)
 from scaldys_project.common.workspace import Member, Workspace, find_workspace
 
 logger = logging.getLogger(__name__)
@@ -148,6 +153,7 @@ class BaseBuildEnvironment:
         RuntimeError
             If the command returns a non-zero exit status.
         """
+        log_command(cmd)
         try:
             proc = run(
                 cmd,

@@ -28,11 +28,11 @@ The artifacts are written into the mounted project as by a native build:
 """
 
 import logging
-import shlex
 import shutil
 import subprocess
 from pathlib import Path
 
+from scaldys_project.common.utils import log_command
 from scaldys_project.common.workspace import find_workspace
 from scaldys_project.platforms.linux import normalize_arch
 
@@ -221,7 +221,7 @@ def build_in_container(
     check_docker()
     cmd = docker_command(project_path, arch, manylinux, verbose)
     logger.info(f"[bold]Building for linux-{normalize_arch(arch)} in {cmd[-4]}...[/bold]")
-    logger.debug(shlex.join(cmd))
+    log_command(cmd)
     result = subprocess.run(cmd, check=False)
     if result.returncode != 0:
         raise ContainerError(

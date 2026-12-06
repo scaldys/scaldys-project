@@ -12,6 +12,7 @@ from typing import Annotated, Any
 import typer
 
 from scaldys_project.cli.utils import console
+from scaldys_project.common.utils import log_command
 from scaldys_project.common.workspace import find_workspace_root
 
 logger = logging.getLogger(__name__)
@@ -401,24 +402,28 @@ def _post_process(root: Path, params: dict[str, Any]) -> None:
 def _run_post_init(project_dir: Path, init_git: bool, run_sync: bool) -> None:
     """Run optional post-creation steps; failures are warnings, not fatal errors."""
     if init_git:
+        git_commands = [
+            ["git", "init"],
+            ["git", "add", "."],
+            ["git", "commit", "-m", "chore: initial project scaffolded from scaldys-template"],
+        ]
+        git_ok = True
         with console.status("[bold]Initialising git repository…[/bold]"):
-            r1 = subprocess.run(["git", "init"], cwd=project_dir, capture_output=True, check=False)
-            r2 = subprocess.run(
-                ["git", "add", "."], cwd=project_dir, capture_output=True, check=False
-            )
-            r3 = subprocess.run(
-                ["git", "commit", "-m", "chore: initial project scaffolded from scaldys-template"],
-                cwd=project_dir,
-                capture_output=True,
-                check=False,
-            )
-        if any(r.returncode != 0 for r in (r1, r2, r3)):
+            for cmd in git_commands:
+                log_command(cmd, cwd=project_dir)
+                if subprocess.run(
+                    cmd, cwd=project_dir, capture_output=True, check=False
+                ).returncode:
+                    git_ok = False
+                    break
+        if not git_ok:
             logger.warning("[yellow]⚠ git initialisation failed.[/yellow] Run 'git init' manually.")
         else:
             logger.info("[green]✓[/green] git repository initialised with initial commit.")
 
     if run_sync:
         with console.status("[bold]Running uv sync…[/bold]"):
+            log_command(["uv", "sync"], cwd=project_dir)
             result = subprocess.run(["uv", "sync"], cwd=project_dir, check=False)
         if result.returncode != 0:
             logger.warning(
