@@ -123,9 +123,9 @@ public_doc_dirs = []
 # [app] — Platform-neutral application settings
 # ══════════════════════════════════════════════════════════════════════════════
 #
-# deployment_mode, bundle_pyruntime and exe_name for every platform: they are
-# described under [windows] below.  A key of [windows] or [linux] wins over
-# the same key here.
+# deployment_mode, bundle_pyruntime, exe_name and console for every platform:
+# they are described under [windows] below.  A key of [windows] or [linux]
+# wins over the same key here.  Linux ignores console.
 #
 # deployment_mode is required: set it here, for every platform, or in each of
 # [windows] and [linux].  Without it every command stops with an error.
@@ -137,6 +137,7 @@ public_doc_dirs = []
 deployment_mode = "wheel_only"
 # bundle_pyruntime = false
 # exe_name = "myapp"
+# console = true
 
 # bundle_extras
 #
@@ -305,6 +306,25 @@ deployment_mode = "wheel_only"
 #
 # exe_name = "myapp-py"
 
+# console
+#
+# Whether the executable that PyInstaller produces in "pyinstaller" mode is a
+# console application.
+#
+# true (default) — PyInstaller --console: the executable opens a console
+#   window (or uses the terminal it was started from).  Right for a
+#   command-line application.
+#
+# false          — PyInstaller --windowed: a GUI application that opens no
+#   console window when started from Explorer, the Start menu or a shortcut.
+#   It has no stdout or stderr: write to a log file instead of printing.
+#
+# Linux ignores it: a GUI started from the desktop opens no terminal.
+#
+# Default: true (or the value of [app])
+#
+# console = true
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # [linux] — Linux packaging settings
@@ -317,6 +337,7 @@ deployment_mode = "wheel_only"
 #
 # deployment_mode, bundle_pyruntime and exe_name work as in [windows] and
 # fall back to [app]; deployment_mode is required, here or in [app].
+# console does not apply to Linux.
 #
 # If the [linux] section is omitted entirely, all defaults below apply, and
 # deployment_mode comes from [app].

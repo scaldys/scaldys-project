@@ -77,7 +77,9 @@ and for Linux ``LinuxBuilder`` with a ``LinuxBuildEnvironment``, the same
     script of the environment), the internal workspace dependencies, and the
     hooks a platform overrides: ``platform_name`` (its configuration
     section, giving ``platform_config``, ``deployment_mode`` and
-    ``exe_name`` with the ``[app]`` fallback), ``icon_file_path`` and
+    ``exe_name`` with the ``[app]`` fallback, and ``console``, the
+    ``--console`` / ``--windowed`` choice, always console on Linux),
+    ``icon_file_path`` and
     ``repair_wheel()``.
 
 **WindowsBuildEnvironment** (``platforms/windows.py``)
@@ -208,6 +210,7 @@ result is stored as ``self.config``.
                                               │       deployment_mode: str
                                               │       bundle_pyruntime: bool
                                               │       exe_name: str | None
+                                              │       console: bool
                                               └── format: FormatConfig
                                                       markdown_targets: list[str] | None
 

@@ -189,6 +189,9 @@ place of the required ``deployment_mode``.
    * - ``exe_name``
      - not set
      - The default name of the command on every platform.
+   * - ``console``
+     - not set
+     - The default of ``console`` of ``[windows]``; Linux ignores it.
    * - ``bundle_extras``
      - ``[]``
      - Extras of the project (``[project.optional-dependencies]``) that the
@@ -269,6 +272,13 @@ distribution options.
        ``trill``.  Must be a plain file name: no path separators and no
        ``.exe`` suffix.  Packaging file names (``.iss``, launchers,
        ``.ico``) keep using the project name.
+   * - ``console``
+     - ``[app]``, else ``true``
+     - *Only meaningful when* ``deployment_mode = "pyinstaller"``.
+       ``true`` builds a console application (PyInstaller ``--console``).
+       ``false`` builds a windowed one (``--windowed``): a GUI application
+       that opens no console window when it starts.  A windowed executable
+       has no ``stdout`` or ``stderr``.  See :ref:`windows_exe`.
 
 See :ref:`windows_installer` for details on what each packaging file should
 contain.
@@ -416,7 +426,7 @@ defaults apply.  The file itself and ``deployment_mode`` have none (see
      - ``"packaging/windows"``
    * - ``app.deployment_mode``
      - none: required, unless both platforms set their own
-   * - ``app.bundle_pyruntime``, ``app.exe_name``
+   * - ``app.bundle_pyruntime``, ``app.exe_name``, ``app.console``
      - not set (each platform's own default applies)
    * - ``windows.deployment_mode``
      - ``app.deployment_mode``
@@ -424,6 +434,8 @@ defaults apply.  The file itself and ``deployment_mode`` have none (see
      - ``false`` (online installer; only applies in ``pyruntime`` mode)
    * - ``windows.exe_name``
      - ``None`` (the ``[project] name`` from ``pyproject.toml``)
+   * - ``windows.console``
+     - ``true`` (a console application)
    * - ``linux.script_dir``
      - ``"packaging/linux"``
    * - ``linux.deployment_mode``

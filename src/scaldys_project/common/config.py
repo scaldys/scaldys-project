@@ -22,6 +22,7 @@ Example ``scaldys-project.toml``::
     [app]                            # defaults for every platform
     deployment_mode = "pyinstaller"  # or "pyruntime", "wheel_only" (the default)
     exe_name = "myapp"
+    console = false                  # a GUI: no console window (Windows)
 
     [windows]                        # its keys win over [app]
     script_dir = "packaging/windows"
@@ -47,7 +48,7 @@ LINUX_ARCHIVES = ("tar.gz",)
 #: The sections of ``scaldys-project.toml``, in the order they are documented.
 SECTIONS = ("app", "cython", "windows", "linux", "docs", "format")
 #: The keys of a platform section that fall back to ``[app]``.
-APP_KEYS = ("deployment_mode", "bundle_pyruntime", "exe_name")
+APP_KEYS = ("deployment_mode", "bundle_pyruntime", "exe_name", "console")
 
 
 class ConfigError(RuntimeError):
@@ -143,12 +144,18 @@ class WindowsConfig:
         from the distribution name (e.g. distribution ``trill-py``, command
         ``trill``).  Packaging file names (``.iss``, launchers, ``.ico``) are
         not affected and keep using the project name.
+    console : bool
+        Whether the executable produced by PyInstaller in ``pyinstaller`` mode
+        is a console application (``--console``, the default) or a windowed one
+        (``--windowed``): a GUI application whose start opens no console
+        window. A windowed executable has no ``stdout`` or ``stderr``.
     """
 
     script_dir: str = "packaging/windows"
     deployment_mode: str = "wheel_only"
     bundle_pyruntime: bool = False
     exe_name: str | None = None
+    console: bool = True
 
 
 @dataclass
@@ -169,6 +176,8 @@ class AppConfig:
     exe_name : str or None
         Base name of the executable produced by PyInstaller (no ``.exe``).
         ``None``: the ``[project] name``.
+    console : bool or None
+        See :class:`WindowsConfig`; Linux ignores it. ``None``: not set.
     bundle_extras : list of str
         Extras of the project (``[project.optional-dependencies]``) that the
         application bundles, on every platform: the workspace members they need
@@ -179,6 +188,7 @@ class AppConfig:
     deployment_mode: str | None = None
     bundle_pyruntime: bool | None = None
     exe_name: str | None = None
+    console: bool | None = None
     bundle_extras: list[str] = field(default_factory=list)
 
 
@@ -502,6 +512,12 @@ def load_config(project_path: Path, workspace_root: Path | None = None) -> Build
     ):
         _check_deployment_mode(config_file, section, section_data.get("deployment_mode"))
         _check_exe_name(config_file, section, section_data.get("exe_name"))
+    for section, section_data in (("app", app_data), ("windows", windows_data)):
+        console = section_data.get("console")
+        if console is not None and not isinstance(console, bool):
+            raise ConfigError(
+                f"{config_file}: [{section}] console must be true or false, got {console!r}"
+            )
     _check_linux(config_file, linux_data)
     if not is_virtual_root(project_path):
         _check_deployment_mode_set(config_file, data)
@@ -520,6 +536,7 @@ def load_config(project_path: Path, workspace_root: Path | None = None) -> Build
             deployment_mode=app_data.get("deployment_mode"),
             bundle_pyruntime=app_data.get("bundle_pyruntime"),
             exe_name=app_data.get("exe_name"),
+            console=app_data.get("console"),
             bundle_extras=list(app_data.get("bundle_extras", [])),
         ),
         windows=WindowsConfig(
@@ -527,6 +544,7 @@ def load_config(project_path: Path, workspace_root: Path | None = None) -> Build
             deployment_mode=setting("windows", windows_data, "deployment_mode", "wheel_only"),
             bundle_pyruntime=setting("windows", windows_data, "bundle_pyruntime", False),
             exe_name=setting("windows", windows_data, "exe_name", None),
+            console=setting("windows", windows_data, "console", True),
         ),
         linux=LinuxConfig(
             script_dir=linux_data.get("script_dir", "packaging/linux"),

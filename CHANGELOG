@@ -8,6 +8,22 @@
     Docs       for any documentation changes
 
 
+[Unreleased]
+------------
+
+**Added**:
+    - ``console`` in ``[app]`` and ``[windows]``: ``false`` builds the
+      PyInstaller executable as a windowed application (``--windowed``
+      instead of ``--console``), so a GUI application no longer opens a
+      console window when it starts. ``true`` (the default) keeps the
+      console application of before. Linux ignores it: a GUI started from the
+      desktop opens no terminal. ``config new`` lists it, commented out.
+
+**Docs**:
+    - ``console`` in the reference ``scaldys-project.toml``, the
+      configuration page and the PyInstaller page (*Console or windowed*).
+
+
 [0.50.0] - 2026-12-06
 ---------------------
 

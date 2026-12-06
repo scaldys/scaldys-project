@@ -302,6 +302,39 @@ def test_invalid_app_or_linux_settings_are_rejected(tmp_path, text):
         _write(tmp_path, text)
 
 
+def test_console_defaults_to_true(tmp_path):
+    cfg = _write(tmp_path, '[app]\ndeployment_mode = "pyinstaller"\n')
+    assert cfg.app.console is None
+    assert cfg.windows.console is True
+
+
+def test_console_of_app_applies_to_windows(tmp_path):
+    cfg = _write(tmp_path, '[app]\ndeployment_mode = "pyinstaller"\nconsole = false\n')
+    assert cfg.app.console is False
+    assert cfg.windows.console is False
+
+
+def test_console_of_windows_wins_over_app(tmp_path):
+    cfg = _write(
+        tmp_path,
+        '[app]\ndeployment_mode = "pyinstaller"\nconsole = false\n[windows]\nconsole = true\n',
+    )
+    assert cfg.windows.console is True
+
+
+@pytest.mark.parametrize(
+    ("section", "text"),
+    [
+        ("app", 'console = "no"\n'),
+        ("windows", '[windows]\nconsole = "no"\n'),
+    ],
+)
+def test_console_must_be_a_boolean(tmp_path, section, text):
+    _write_config(tmp_path, '[app]\ndeployment_mode = "pyinstaller"\n' + text)
+    with pytest.raises(ConfigError, match=rf"\[{section}\] console must be true or false"):
+        load_config(tmp_path)
+
+
 def test_unknown_platform():
     from scaldys_project.common.config import BuildConfig
 

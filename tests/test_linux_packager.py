@@ -350,6 +350,23 @@ def test_pyruntime_needs_the_project_wheel(tmp_path):
         LinuxPackager(LinuxBuildEnvironment(app, arch="x86_64")).stage()
 
 
+def test_linux_ignores_console(tmp_path, monkeypatch):
+    """console = false does not make the Linux executable windowed."""
+    from scaldys_project.common.build import Compiler
+
+    app = make_app(tmp_path / "demo-app")
+    config = app / "scaldys-project.toml"
+    config.write_text(config.read_text().replace("[app]\n", "[app]\nconsole = false\n", 1))
+    env = LinuxBuildEnvironment(app, arch="x86_64")
+    assert env.config.app.console is False
+    assert env.console is True
+    calls: list[list[str]] = []
+    monkeypatch.setattr(env, "run_command", lambda cmd, *a, **k: calls.append(cmd) or ("", ""))
+    Compiler(env).run_pyinstaller()
+    assert "--console" in calls[0]
+    assert "--windowed" not in calls[0]
+
+
 def test_bundle_pyruntime_downloads_the_dependencies(tmp_path, monkeypatch):
     env = LinuxBuildEnvironment(make_pyruntime_app(tmp_path / "a", bundle=True), arch="x86_64")
     calls: list[list[str]] = []

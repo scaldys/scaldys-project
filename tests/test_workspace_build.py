@@ -327,6 +327,28 @@ def test_pyinstaller_args_standalone_unchanged(tmp_workspace):
     assert cmd.count("--paths") == 1
 
 
+@pytest.mark.parametrize(
+    ("setting", "flag", "other"),
+    [
+        ("", "--console", "--windowed"),  # the default
+        ("console = true\n", "--console", "--windowed"),
+        ("console = false\n", "--windowed", "--console"),
+        ("console = false\n[windows]\nconsole = true\n", "--console", "--windowed"),
+    ],
+)
+def test_pyinstaller_console_or_windowed(tmp_workspace, setting, flag, other):
+    """console ([windows], else [app]) chooses PyInstaller's --console or --windowed."""
+    (tmp_workspace.lib / "scaldys-project.toml").write_text(
+        '[app]\ndeployment_mode = "pyinstaller"\n' + setting
+    )
+    env = WindowsBuildEnvironment(tmp_workspace.lib)
+    with patch.object(env, "run_command", return_value=("", "")) as run_command:
+        Compiler(env).run_pyinstaller()
+    cmd = run_command.call_args.args[0]
+    assert flag in cmd
+    assert other not in cmd
+
+
 def _patch_dep_build(calls: list[Path]):
     """Patch the per-member build steps; _build_wheel writes a fake wheel."""
 

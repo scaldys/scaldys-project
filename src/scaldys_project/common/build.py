@@ -198,6 +198,17 @@ class BuildEnvironment(BaseBuildEnvironment):
         """The deployment mode of the target platform (``pyinstaller``, ``pyruntime``, ``wheel_only``)."""
         return self.platform_config.deployment_mode
 
+    @property
+    def console(self) -> bool:
+        """
+        Whether the PyInstaller executable is a console application.
+
+        ``[windows] console`` (else ``[app]``) on Windows; always ``True`` on
+        Linux, where a GUI started from the desktop opens no terminal anyway.
+        """
+        config = self.platform_config
+        return config.console if isinstance(config, WindowsConfig) else True
+
     def repair_wheel(self, wheel: Path) -> Path:
         """
         Make a freshly built wheel installable on other machines of the platform.
@@ -468,7 +479,7 @@ class Compiler:
             "--noconfirm",
             "--clean",
             "--onedir",
-            "--console",
+            "--console" if self.env.console else "--windowed",
             "--name",
             self.env.exe_name,
             *dep_paths,

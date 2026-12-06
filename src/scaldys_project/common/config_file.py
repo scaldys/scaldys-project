@@ -120,6 +120,7 @@ def render_config(answers: ConfigAnswers) -> str:
             lines.append(f"exe_name = {_value(a.exe_name)}")
         else:
             lines.append('# exe_name = "..."           # default: the [project] name')
+        lines.append("# console = true              # false: a GUI, no console window (Windows)")
         lines.append("# bundle_extras = []          # extras bundled with the application")
 
     if project:

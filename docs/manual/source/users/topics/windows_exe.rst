@@ -141,10 +141,24 @@ set of options tuned for Windows distribution.
     build and makes antivirus software less likely to flag the executable
     during extraction.
 
-**Console mode**
-    The executable is built as a *console application* (``--console``) so
-    that ``stdout`` / ``stderr`` output is visible in a terminal or can be
-    redirected.
+**Console or windowed**
+    By default the executable is built as a *console application*
+    (``--console``) so that ``stdout`` / ``stderr`` output is visible in a
+    terminal or can be redirected.  A GUI application sets ``console =
+    false`` in ``[app]`` or ``[windows]``: it is built as a *windowed*
+    application (``--windowed``) and opens no console window when started
+    from Explorer, the Start menu or a shortcut.  A windowed executable has
+    no ``stdout`` or ``stderr`` (``sys.stdout`` is ``None``): log to a file
+    instead.
+
+    .. code-block:: toml
+
+        [app]
+        deployment_mode = "pyinstaller"
+        console = false
+
+    Linux ignores ``console``: a GUI started from the desktop opens no
+    terminal.
 
 **UPX disabled**
     UPX compression is explicitly disabled (``--noupx``).  UPX-compressed
