@@ -84,7 +84,9 @@ For anything else, create ``scaldys-project.toml`` in your project root:
     script_dir = "packaging/windows"
     deployment_mode = "pyinstaller"   # or "pyruntime" or "wheel_only"
 
-See :ref:`configuration` for the full configuration reference.
+See :ref:`configuration` for the full configuration reference.  Compiling
+modules with Cython needs a C compiler (on Windows, the Microsoft C++ Build
+Tools); see :ref:`cython_compilation`.
 
 Step 2 — Add Windows packaging files
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

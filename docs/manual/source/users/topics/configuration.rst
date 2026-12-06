@@ -53,7 +53,10 @@ Controls Cython compilation.
      - List of fully-qualified dotted module paths to compile with Cython.
        An empty list (the default) disables Cython; source files are staged
        as-is for PyInstaller. **Note: Compiled modules must not use
-       match/case (PEP 634) syntax.**
+       match/case (PEP 634) syntax.**  A non-empty list needs a C compiler
+       (MSVC on Windows; gcc and the Python headers for a native Linux
+       build), which the pre-flight checks look for; see
+       :ref:`cython_compilation`.
    * - ``source_root``
      - ``"src"``
      - Directory relative to the project root that contains your Python

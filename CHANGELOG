@@ -38,6 +38,10 @@
       reference say that every command shows the full command of its steps;
       they said that only ``ci``, ``format`` and ``test`` did, and that
       ``build`` needed ``--verbose``.
+    - The configuration reference, the quickstart and the comment of
+      ``compiled_modules`` in ``scaldys-project.toml`` say that compiling
+      needs a C compiler; the architecture overview lists
+      ``compiler_check.py``.
 
 
 [0.40.0] - 2026-12-05

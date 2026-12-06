@@ -45,6 +45,12 @@ def _pre_flight_step(builder) -> Callable[[], object]:
 # --- find_msvc ---------------------------------------------------------------------
 
 
+def test_vswhere_is_where_the_visual_studio_installer_puts_it(monkeypatch, tmp_path):
+    monkeypatch.setenv("ProgramFiles(x86)", str(tmp_path))
+    expected = tmp_path / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
+    assert compiler_check.vswhere_path() == expected
+
+
 def test_find_msvc_accepts_cl_on_path(monkeypatch):
     monkeypatch.setattr(compiler_check.shutil, "which", lambda name: r"C:\VC\cl.exe")
     assert find_msvc() == r"C:\VC\cl.exe"
@@ -238,6 +244,39 @@ def test_linux_build_asks_for_a_compiler_when_it_compiles(tmp_workspace, monkeyp
     monkeypatch.setattr(builder.env, "pre_flight_checks", checks)
     _pre_flight_step(builder)()
     assert checks.call_args.kwargs["require_c_compiler"] is compiled
+
+
+# --- a build without a compiler stops before anything is built ---------------------
+
+
+def _stub_build_work(builder, monkeypatch) -> MagicMock:
+    """Replace what a build does after its checks; return the mock that records it."""
+    work = MagicMock()
+    monkeypatch.setattr(builder.env, "check_compliance", lambda **kwargs: None)
+    monkeypatch.setattr(builder, "clean", work.clean)
+    monkeypatch.setattr(builder.compiler, "build", work.build)
+    monkeypatch.setattr(builder.compiler, "run_cython", work.run_cython)
+    return work
+
+
+def test_windows_build_without_msvc_builds_nothing(tmp_workspace, monkeypatch):
+    _compile(tmp_workspace.lib, "wheel_only")
+    monkeypatch.setattr(windows_platform, "find_msvc", lambda: None)
+    builder = WindowsBuilder(tmp_workspace.lib)
+    work = _stub_build_work(builder, monkeypatch)
+    with pytest.raises(RuntimeError, match="Pre-flight"):
+        builder.build_distribution()
+    assert work.mock_calls == []
+
+
+def test_linux_build_without_compiler_builds_nothing(tmp_workspace, monkeypatch, linux_host):
+    _compile(tmp_workspace.lib, "wheel_only")
+    monkeypatch.setattr(linux_platform, "linux_toolchain_issues", lambda: ["the C compiler 'gcc'"])
+    builder = LinuxBuilder(tmp_workspace.lib, arch="x86_64")
+    work = _stub_build_work(builder, monkeypatch)
+    with pytest.raises(RuntimeError, match="Pre-flight"):
+        builder.build_distribution()
+    assert work.mock_calls == []
 
 
 # --- on the real host --------------------------------------------------------------

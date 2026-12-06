@@ -43,6 +43,11 @@
 #
 # NOTE: Compiled modules must not use match/case (PEP 634) syntax.
 #
+# NOTE: Compiling needs a C compiler: MSVC on Windows (Microsoft C++ Build
+# Tools, workload "Desktop development with C++"); gcc and the Python
+# headers (Python.h) for a native Linux build.  The pre-flight checks of
+# the builds look for them.
+#
 # Example:
 #   compiled_modules = [
 #       "myapp.core.engine",   # performance-critical inner loop

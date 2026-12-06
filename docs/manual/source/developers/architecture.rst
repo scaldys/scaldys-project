@@ -37,9 +37,10 @@ The module layout mirrors this split:
     │   ├── build.py            # the shared pipeline: BuildEnvironment, Compiler,
     │   │                       #   copy_public_docs, build_internal_deps
     │   ├── compile_runner.py   # Cython/setuptools build script (run as subprocess)
+    │   ├── compiler_check.py   # pre-flight: the C toolchain of Cython (MSVC, gcc + Python.h)
     │   ├── config.py           # scaldys-project.toml loading and dataclasses
     │   ├── docs.py             # DocumentationBuilder (Sphinx)
-    │   ├── utils.py            # Retry-safe file operations
+    │   ├── utils.py            # Retry-safe file operations, log_command()
     │   └── workspace.py        # uv workspace discovery: Workspace, Member
     ├── platforms/
     │   ├── __init__.py         # host_platform(), the Packager protocol
