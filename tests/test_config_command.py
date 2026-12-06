@@ -405,6 +405,7 @@ def test_render_config_is_valid_toml(kind, mode):
 def test_render_config_documents_what_it_does_not_set():
     text = render_config(ConfigAnswers(project_name="demo", deployment_mode="wheel_only"))
     assert "# exe_name" in text
+    assert "# console = true" in text
     assert "# markdown_targets" in text
     assert "# bundle_pyruntime" in text
     assert "configuration.html" in text

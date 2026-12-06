@@ -46,7 +46,9 @@ Configuration
     manylinux = "2_28"               # the glibc baseline
 
 A project with only ``[windows]`` builds for Linux in ``wheel_only`` mode: set
-``deployment_mode`` in ``[app]`` (both platforms) or ``[linux]``. The keys are
+``deployment_mode`` in ``[app]`` (both platforms) or ``[linux]``. ``console``
+of ``[app]`` does not apply: the Linux executable is always built with
+``--console``, and a GUI started from the desktop opens no terminal. The keys are
 described in :ref:`configuration`.
 
 

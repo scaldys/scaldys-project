@@ -21,7 +21,8 @@
 
 **Docs**:
     - ``console`` in the reference ``scaldys-project.toml``, the
-      configuration page and the PyInstaller page (*Console or windowed*).
+      configuration page, the PyInstaller page (*Console or windowed*), the
+      Linux builds page (not applied there) and the architecture page.
 
 
 [0.50.0] - 2026-12-06
