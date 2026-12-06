@@ -8,8 +8,8 @@
     Docs       for any documentation changes
 
 
-[Unreleased]
-------------
+[0.50.0] - 2026-12-06
+---------------------
 
 **Added**:
     - The pre-flight checks look for the C compiler when modules are compiled
