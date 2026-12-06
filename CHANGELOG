@@ -78,9 +78,14 @@
       of a missing file and the full command tree (with ``build linux``,
       ``build platforms`` and ``clean linux``). The quickstart starts with
       ``config new``; the examples of the uv workspace, Windows executable and
-      installer pages set ``deployment_mode`` in ``[app]``; the architecture
-      overview describes ``config_guard.py``, ``cmd_config.py`` and
-      ``config_file.py``.
+      installer pages set ``deployment_mode`` in ``[app]``, which the
+      reference file page says is required. The architecture overview
+      describes ``config_guard.py``, ``cmd_config.py`` and ``config_file.py``;
+      the extension points say where a new key or platform is registered for
+      ``config`` and ``config new``; the contributing guide explains
+      ``write_config()`` for tests; the help page asks for the output of
+      ``config`` in bug reports; ``wheel_only`` is no longer called the
+      default anywhere.
 
 
 [0.40.0] - 2026-12-05

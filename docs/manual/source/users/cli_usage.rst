@@ -23,7 +23,7 @@ Every command needs a valid ``scaldys-project.toml`` for the project it acts on
 An invalid file (such as one without ``deployment_mode``) stops it the same
 way, naming the file and the setting.
 
-In a uv workspace, ``build``, ``clean``, ``check``, ``test`` and ``publish`` also accept
+In a uv workspace, ``build``, ``clean``, ``check``, ``test``, ``publish`` and ``config`` also accept
 ``--package NAME`` / ``-p NAME`` (repeatable) and ``--all-packages`` to choose
 the members to act on, and ``ci`` / ``format`` run at the workspace root.
 See :ref:`uv_workspaces`.

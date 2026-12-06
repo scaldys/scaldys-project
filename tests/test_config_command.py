@@ -19,10 +19,12 @@ from scaldys_project.common.config import (
     SOURCE_DEFAULT,
     SOURCE_PROJECT,
     SOURCE_ROOT,
+    is_virtual_root,
     load_config,
     read_config_data,
 )
 from scaldys_project.common.config_file import ConfigAnswers, render_config
+from scaldys_project.common.workspace import WorkspaceError
 from tests.helpers import write_config
 
 runner = CliRunner()
@@ -457,3 +459,96 @@ def test_the_real_cli_stops_then_works_once_configured(tmp_path):
 
     result = _cli(project, "check", "--help")
     assert result.returncode == 0
+
+
+# --- init creates a project the commands accept -----------------------------------
+
+
+def _template(root: Path) -> Path:
+    """A minimal scaldys-template whose file sets the mode in [windows] only."""
+    (root / "src" / "scaldys_template").mkdir(parents=True)
+    (root / "src" / "scaldys_template" / "__init__.py").write_text("", encoding="utf-8")
+    (root / "pyproject.toml").write_text(
+        '[project]\nname = "scaldys-template"\nversion = "0.9.0"\n', encoding="utf-8"
+    )
+    (root / "scaldys-project.toml").write_text(
+        '[windows]\nscript_dir = "packaging/windows"\ndeployment_mode = "pyinstaller"\n',
+        encoding="utf-8",
+    )
+    return root
+
+
+@pytest.mark.parametrize("mode", ["wheel_only", "pyinstaller", "pyruntime"])
+def test_init_creates_a_project_with_a_valid_configuration(tmp_path, monkeypatch, mode):
+    template = _template(tmp_path / "template")
+    work = tmp_path / "work"
+    work.mkdir()
+    monkeypatch.chdir(work)
+    answers = _answers(
+        "demo-app",  # project name
+        "",  # package name
+        "",  # slug
+        "",  # organisation
+        "",  # author
+        "",  # email
+        "",  # description
+        "",  # version
+        "",  # GitHub
+        mode,
+        "",  # target directory
+        "n",  # git
+        "n",  # uv sync
+        "y",  # proceed
+    )
+    result = runner.invoke(
+        app, ["init", "--local", str(template), "--no-git", "--no-sync"], input=answers
+    )
+    assert result.exit_code == 0, result.output
+    project = work / "demo-app"
+    cfg = load_config(project)
+    assert cfg.app.deployment_mode == mode
+    assert cfg.windows.deployment_mode == cfg.linux.deployment_mode == mode
+
+    # The commands accept the new project at once.
+    monkeypatch.chdir(project)
+    result = runner.invoke(app, ["config"])
+    assert result.exit_code == 0, result.output
+    assert "demo-app 0.1.0" in result.output
+
+
+# --- edge cases --------------------------------------------------------------------
+
+
+def test_the_guard_leaves_an_inconsistent_workspace_to_the_command(solo, caplog):
+    with (
+        patch("scaldys_project.cli.config_guard.find_workspace", side_effect=WorkspaceError("bad")),
+        patch("scaldys_project.cli.commands.cmd_clean.WindowsBuilder"),
+    ):
+        result = runner.invoke(app, ["clean", "all"])
+    assert NOT_FOUND not in _out(result, caplog)
+
+
+def test_config_new_asks_again_for_an_unknown_architecture(solo, caplog):
+    answers = _answers("wheel_only", "", "", "", "", "riscv64", "x86_64", "", "y")
+    result = runner.invoke(app, ["config", "new"], input=answers)
+    assert result.exit_code == 0, _out(result, caplog)
+    assert "Choose among" in _out(result, caplog)
+    assert load_config(solo).linux.architectures == ["x86_64"]
+
+
+def test_a_malformed_root_file_offers_no_mode(tmp_workspace, monkeypatch, caplog):
+    (tmp_workspace.lib / "scaldys-project.toml").unlink()
+    (tmp_workspace.root / "scaldys-project.toml").write_text("[app\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_workspace.lib)
+    answers = _answers("pyinstaller", "", "", "", "", "", "", "y")
+    result = runner.invoke(app, ["config", "new"], input=answers)
+    assert "The workspace root sets" not in _out(result, caplog)
+    data = tomllib.loads((tmp_workspace.lib / "scaldys-project.toml").read_text(encoding="utf-8"))
+    assert data["app"]["deployment_mode"] == "pyinstaller"
+
+
+def test_config_names_a_project_with_a_malformed_pyproject(tmp_path, monkeypatch):
+    (tmp_path / "pyproject.toml").write_text("[project\n", encoding="utf-8")
+    write_config(tmp_path)
+    assert cmd_config._project_label(tmp_path) == tmp_path.name
+    assert not is_virtual_root(tmp_path)

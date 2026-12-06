@@ -15,7 +15,7 @@ application to Windows users.  The active mode is controlled by
    * - Mode
      - What it builds
      - When to use
-   * - ``wheel_only`` (default)
+   * - ``wheel_only``
      - Binary wheel only, no installer
      - Packages distributed via ``pip`` or ``uv``
    * - ``pyinstaller``

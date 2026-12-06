@@ -348,7 +348,7 @@ def _post_process(root: Path, params: dict[str, Any]) -> None:
 
     1. Sphinx conf.py: correct the copyright year and author fields.
     2. pyproject.toml: set the description and initial version.
-    3. scaldys-project.toml: set the deployment_mode if not the default.
+    3. scaldys-project.toml: set the chosen deployment_mode in [app] (it is required).
     """
     year = str(datetime.datetime.now(datetime.UTC).date().year)
     package_name: str = params["package_name"]

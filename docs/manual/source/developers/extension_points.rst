@@ -30,12 +30,17 @@ breaking the design:
   plain ``list`` of ``(label, callable)`` pairs.  This makes the sequence
   explicit and easy to extend without subclassing.
 
-- **Config is loaded once.**  ``load_config()`` is called inside
-  ``BaseBuildEnvironment.__init__`` and stored as ``self.config``.  No
-  component re-reads ``scaldys-project.toml`` at runtime.  Extend ``config.py`` if
-  new configuration keys are needed.  New keys are merged over the workspace
-  root's file automatically; a workspace-wide section must be special-cased
-  in ``_merge_config()`` like ``[format]``.
+- **Config is loaded once per build.**  ``load_config()`` is called inside
+  ``BaseBuildEnvironment.__init__`` and stored as ``self.config``.  No build
+  component re-reads ``scaldys-project.toml`` at runtime.  (The startup
+  check of ``ConfigGuardGroup`` validates it once before the command runs.)
+  Extend ``config.py`` if new configuration keys are needed.  New keys are
+  merged over the workspace root's file automatically; a workspace-wide
+  section must be special-cased in ``_merge_config()`` like ``[format]``.
+  A new key of an existing section appears in ``scaldys-project config``
+  automatically (it lists the dataclass fields); add it to
+  ``render_config()`` in ``common/config_file.py`` (commented out, with its
+  default) so ``config new`` documents it, and to ``scaldys-project.toml``.
 
 - **Platform code stays in its module.**  The pipeline shared by every
   platform is ``common/build.py``; Windows-specific logic lives in
@@ -144,7 +149,11 @@ notarisation).
 4. **The configuration**: a ``<Platform>Config`` dataclass in
    ``common/config.py``, registered on ``BuildConfig`` and in
    ``BuildConfig.platform()``, read with the ``[app]`` fallback in
-   ``load_config()``.
+   ``load_config()``.  Add the section to ``SECTIONS`` and to the platforms
+   of ``_check_deployment_mode_set()`` (``deployment_mode`` is required in
+   ``[app]`` or in every platform section) and ``setting_source()``, to
+   ``_DEFAULTS`` of ``cli/commands/cmd_config.py``, and to
+   ``render_config()``.
 
 5. **The commands** in ``cli/commands/cmd_build.py`` (``build <platform>``,
    ``build all`` for the host, ``build platforms``) and ``cmd_clean.py``;

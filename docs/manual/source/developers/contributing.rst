@@ -50,6 +50,12 @@ Tests marked ``slow`` run a real ``uv build`` in a temporary uv workspace
 The ``tmp_workspace`` fixture in ``tests/conftest.py`` creates a virtual
 workspace with a library and an app member for workspace tests.
 
+Every command needs a valid ``scaldys-project.toml``, so a test that runs a
+command on a project it creates must write one: ``write_config(path, text)``
+of ``tests/helpers.py`` writes *text* with ``[app] deployment_mode`` added
+when it sets none.  ``tests/test_config_command.py`` covers the startup
+check, ``config``, ``config new`` and ``init``.
+
 Linting, Type Checking, and Formatting
 ----------------------------------------
 

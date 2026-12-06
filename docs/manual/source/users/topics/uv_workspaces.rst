@@ -71,8 +71,8 @@ member.  Nothing about a member's own layout changes.
 Selecting targets
 =================
 
-``build`` (all subcommands), ``check``, ``test`` and ``publish`` accept two
-options:
+``build`` (all subcommands), ``check``, ``test``, ``publish`` and ``config``
+accept two options:
 
 .. option:: --package NAME, -p NAME
 
