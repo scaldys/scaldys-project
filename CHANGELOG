@@ -8,8 +8,8 @@
     Docs       for any documentation changes
 
 
-[Unreleased]
-------------
+[0.51.0] - 2026-12-06
+---------------------
 
 **Added**:
     - ``console`` in ``[app]`` and ``[windows]``: ``false`` builds the
