@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="branding/scaldys-project_logo.svg" alt="Scaldys Project logo" width="420">
+</p>
+
 # scaldys-project
 
 `scaldys-project` automates the complete Windows and Linux distribution

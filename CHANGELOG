@@ -8,6 +8,15 @@
     Docs       for any documentation changes
 
 
+[Unreleased]
+------------
+
+**Added**:
+    - Logo files in ``branding/`` (logos, icon, emblem, ``.ico``, favicon),
+      made by scaldys-branding. The README and the manual (``html_logo``,
+      ``html_favicon``) show them.
+
+
 [0.51.0] - 2026-12-06
 ---------------------
 

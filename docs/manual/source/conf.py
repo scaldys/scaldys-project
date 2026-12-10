@@ -25,3 +25,6 @@ exclude_patterns = []
 html_theme = "sphinx_rtd_theme"
 # html_theme = "pydata_sphinx_theme"
 html_static_path = ["_static"]
+# Logo and favicon from scaldys-branding (copied into branding/ at the repository root)
+html_logo = "../../../branding/scaldys-project_logo.svg"
+html_favicon = "../../../branding/scaldys-project_favicon.ico"
