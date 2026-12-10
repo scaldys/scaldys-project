@@ -12,7 +12,7 @@
 ------------
 
 **Added**:
-    - Logo files in ``branding/`` (logos, icon, emblem, ``.ico``, favicon),
+    - Logo files in ``media/branding/`` (logos, icon, emblem, ``.ico``, favicon),
       made by scaldys-branding. The README and the manual (``html_logo``,
       ``html_favicon``) show them.
 

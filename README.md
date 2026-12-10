@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="branding/scaldys-project_logo.svg" alt="Scaldys Project logo" width="420">
+  <img src="media/branding/scaldys-project_logo.svg" alt="Scaldys Project logo" width="420">
 </p>
 
 # scaldys-project
