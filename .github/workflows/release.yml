@@ -1,9 +1,12 @@
 name: Release
 
+# A release is made from main only. GitHub cannot filter a tag push by branch, so
+# the job first checks that the tagged commit is on main, and publishes nothing
+# otherwise: a version published on PyPI can never be published again.
 on:
   push:
     tags:
-      # Publish on any tag starting with a `v`, e.g. v1.2.3
+      # Publish on any tag starting with a `v`, e.g. v1.2.3 (or v1.2.3rc1), on main
       - v*
 
 jobs:
@@ -18,6 +21,17 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # the history of main, for the check below
+
+      - name: Check that the tag is on main
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $GITHUB_REF_NAME is not on main: releases are published from main only. Merge into main, push main, then tag a commit of main."
+            exit 1
+          fi
+
       - uses: astral-sh/setup-uv@v7
 
       - name: Build the project

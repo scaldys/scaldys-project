@@ -30,6 +30,12 @@
       workspace it is read from the root file only. ``config`` shows it;
       ``config new`` lists ``typecheck_platforms`` commented out.
 
+**Changed**:
+    - The release workflow (``release.yml``) publishes only a tag on
+      ``main``: it first checks that the tagged commit is on ``main`` and
+      fails otherwise, publishing nothing. GitHub cannot filter a tag push
+      by branch.
+
 **Docs**:
     - ``ci typecheck`` (one run per platform, what ``--pythonplatform``
       checks and its limit: packages installed only on another platform), the

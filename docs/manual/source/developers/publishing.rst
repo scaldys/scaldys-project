@@ -143,7 +143,11 @@ Jobs:
 release.yml
 -----------
 
-Runs when a ``v*`` tag is pushed::
+Runs when a ``v*`` tag is pushed, and publishes only a tag on ``main``.  GitHub
+cannot filter a tag push by branch, so the job first checks that the tagged
+commit is on ``main`` (``git merge-base --is-ancestor``, with the full
+history) and fails, publishing nothing, otherwise: a version published on PyPI
+can never be published again::
 
     .github/workflows/release.yml
 
@@ -164,6 +168,15 @@ Runs when a ``v*`` tag is pushed::
           id-token: write
         steps:
           - uses: actions/checkout@v6
+            with:
+              fetch-depth: 0
+          - name: Check that the tag is on main
+            run: |
+              git fetch --no-tags origin main
+              if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+                echo "::error::Tag $GITHUB_REF_NAME is not on main: ..."
+                exit 1
+              fi
           - uses: astral-sh/setup-uv@v7
           - name: Build the project
             run: uv build --index-strategy unsafe-best-match
@@ -239,10 +252,18 @@ Before tagging a release:
 Step 6 — Trigger a Release
 ============================
 
-Push a version tag to kick off both the ``release.yml`` and ``docs.yml`` workflows::
+Merge the release into ``main`` and push ``main``, then tag a commit of
+``main`` and push the tag, to kick off both the ``release.yml`` and
+``docs.yml`` workflows::
 
+    git switch main
+    git merge develop
+    git push origin main
     git tag v1.0.0
     git push origin v1.0.0
+
+``release.yml`` publishes nothing for a tag that is not on ``main``.  Push each
+tag by name: ``git push --tags`` would push every local tag.
 
 GitHub Actions will:
 
@@ -270,7 +291,8 @@ against `Test PyPI <https://test.pypi.org>`_.
 
        run: uv publish --index testpypi --trusted-publishing always
 
-3. Push a pre-release tag::
+3. Push a pre-release tag, on a commit of ``main`` (``release.yml`` refuses
+   any other)::
 
        git tag v1.0.0rc1
        git push origin v1.0.0rc1
