@@ -786,7 +786,7 @@ wheels = [
 
 [[package]]
 name = "scaldys-project"
-version = "0.51.0"
+version = "0.52.0"
 source = { editable = "." }
 dependencies = [
     { name = "packaging" },

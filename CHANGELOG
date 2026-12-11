@@ -8,8 +8,8 @@
     Docs       for any documentation changes
 
 
-[Unreleased]
-------------
+[0.52.0] - 2026-12-11
+---------------------
 
 **Added**:
     - Logo files in ``media/branding/`` (logos, icon, emblem, ``.ico``, favicon),
