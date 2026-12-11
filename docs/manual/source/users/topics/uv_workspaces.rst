@@ -116,7 +116,10 @@ start them, so ruff and mdformat check the whole repository:
   member would uninstall the other members), then ``pyright``.  When the root
   ``pyproject.toml`` has a ``[tool.pyright]`` table, its ``include`` decides
   what is checked.  Otherwise each member's source root and ``tests/`` are
-  passed explicitly.
+  passed explicitly.  pyright runs once per platform: ``[ci]
+  typecheck_platforms`` of the root, else this computer's platform and every
+  platform with a ``[windows]`` or ``[linux]`` section in the root's or a
+  member's file.
 - ``ci doclint`` runs ``sphinx-lint`` on the root ``docs/`` and on every
   member's ``docs/``.
 - ``ci markdown`` / ``format markdown`` use the root ``[format]`` settings
@@ -143,6 +146,8 @@ root:
   ``script_dir``) stay relative to the member.
 - **[format]** is workspace-wide and is read from the root file only.  Its
   paths are relative to the root.
+- **[ci]** is workspace-wide too, read from the root file only: the CI checks
+  run once, at the root.
 
 A configuration is required (see :ref:`configuration`): a member needs its
 own ``scaldys-project.toml`` or the root's, and the merged result must set

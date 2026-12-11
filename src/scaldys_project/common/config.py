@@ -33,6 +33,9 @@ Example ``scaldys-project.toml``::
 
     [docs]
     public_doc_dirs = ["manual"]
+
+    [ci]                             # read from the workspace root only
+    typecheck_platforms = ["windows", "linux", "macos"]
 """
 
 import re
@@ -46,7 +49,11 @@ DEPLOYMENT_MODES = ("pyinstaller", "pyruntime", "wheel_only")
 LINUX_ARCHITECTURES = ("x86_64", "aarch64")
 LINUX_ARCHIVES = ("tar.gz",)
 #: The sections of ``scaldys-project.toml``, in the order they are documented.
-SECTIONS = ("app", "cython", "windows", "linux", "docs", "format")
+SECTIONS = ("app", "cython", "windows", "linux", "docs", "format", "ci")
+#: The workspace-wide sections: in a uv workspace, read from the root's file only.
+WORKSPACE_SECTIONS = ("format", "ci")
+#: The platforms ``ci typecheck`` can check the code for (``[ci] typecheck_platforms``).
+TYPECHECK_PLATFORMS = ("windows", "linux", "macos")
 #: The keys of a platform section that fall back to ``[app]``.
 APP_KEYS = ("deployment_mode", "bundle_pyruntime", "exe_name", "console")
 
@@ -266,6 +273,29 @@ class FormatConfig:
 
 
 @dataclass
+class CiConfig:
+    """
+    Settings of the CI checks (``scaldys-project ci``).
+
+    In a uv workspace, ``[ci]`` is workspace-wide: it is read from the
+    workspace root's ``scaldys-project.toml`` only.
+
+    Attributes
+    ----------
+    typecheck_platforms : list of str or None
+        The platforms ``ci typecheck`` checks the code for, with pyright's
+        ``--pythonplatform``: ``"windows"``, ``"linux"`` and/or ``"macos"``.
+        pyright evaluates ``sys.platform`` and ``os.name`` checks as that
+        platform would, on any computer.  ``None`` (default): the platform
+        scaldys-project runs on, and every platform with a ``[windows]`` or
+        ``[linux]`` section in a ``scaldys-project.toml`` of the project (of
+        the workspace root or a member).
+    """
+
+    typecheck_platforms: list[str] | None = None
+
+
+@dataclass
 class BuildConfig:
     """
     Complete build configuration for a consuming project.
@@ -280,6 +310,7 @@ class BuildConfig:
     linux: LinuxConfig = field(default_factory=LinuxConfig)
     docs: DocsConfig = field(default_factory=DocsConfig)
     format: FormatConfig = field(default_factory=FormatConfig)
+    ci: CiConfig = field(default_factory=CiConfig)
 
     def platform(self, name: str) -> WindowsConfig | LinuxConfig:
         """
@@ -318,12 +349,12 @@ def _merge_config(root_data: dict, member_data: dict) -> dict:
     Merge a member's configuration over the workspace root defaults.
 
     Each section is merged key by key: a key set in the member wins, any other
-    key comes from the root.  ``[format]`` is workspace-wide and is always
-    taken from the root.
+    key comes from the root.  The workspace-wide sections (``[format]``,
+    ``[ci]``) are always taken from the root.
     """
     merged: dict = {}
     for section in set(root_data) | set(member_data):
-        if section == "format":
+        if section in WORKSPACE_SECTIONS:
             continue
         root_section = root_data.get(section, {})
         member_section = member_data.get(section, {})
@@ -331,8 +362,9 @@ def _merge_config(root_data: dict, member_data: dict) -> dict:
             merged[section] = {**root_section, **member_section}
         else:
             merged[section] = member_data.get(section, root_section)
-    if "format" in root_data:
-        merged["format"] = root_data["format"]
+    for section in WORKSPACE_SECTIONS:
+        if section in root_data:
+            merged[section] = root_data[section]
     return merged
 
 
@@ -358,7 +390,7 @@ class ConfigData:
         The tables that apply: *own* merged over *root*.
     member : bool
         Whether the project is a member of a uv workspace other than its root:
-        its ``[format]`` is the root's.
+        its workspace-wide sections (``[format]``, ``[ci]``) are the root's.
     """
 
     file: Path
@@ -498,6 +530,7 @@ def load_config(project_path: Path, workspace_root: Path | None = None) -> Build
     linux_data = data.get("linux", {})
     docs_data = data.get("docs", {})
     format_data = data.get("format", {})
+    ci_data = data.get("ci", {})
 
     def setting(section: str, section_data: dict, key: str, default: Any) -> Any:
         """The key of the platform section, else of ``[app]``, else the default."""
@@ -521,6 +554,7 @@ def load_config(project_path: Path, workspace_root: Path | None = None) -> Build
     _check_linux(config_file, linux_data)
     if not is_virtual_root(project_path):
         _check_deployment_mode_set(config_file, data)
+    typecheck_platforms = _check_ci(config_file, ci_data)
     extras = app_data.get("bundle_extras", [])
     if not isinstance(extras, list) or not all(isinstance(e, str) and e for e in extras):
         raise ConfigError(
@@ -561,6 +595,7 @@ def load_config(project_path: Path, workspace_root: Path | None = None) -> Build
         format=FormatConfig(
             markdown_targets=format_data.get("markdown_targets", None),
         ),
+        ci=CiConfig(typecheck_platforms=typecheck_platforms),
     )
 
 
@@ -593,7 +628,7 @@ def setting_source(raw: ConfigData, section: str, key: str) -> str:
     """
     own = raw.own.get(section, {})
     root = raw.root.get(section, {})
-    if (section != "format" or not raw.member) and key in own:
+    if (section not in WORKSPACE_SECTIONS or not raw.member) and key in own:
         return SOURCE_PROJECT
     if key in root:
         return SOURCE_ROOT
@@ -624,6 +659,27 @@ def _check_exe_name(config_file: Path, section: str, exe_name: object) -> None:
             f"{config_file}: [{section}] exe_name must be a non-empty file base name "
             f"without path separators or '.exe' suffix, got {exe_name!r}"
         )
+
+
+def _check_ci(config_file: Path, ci: dict) -> list[str] | None:
+    """
+    Return ``[ci] typecheck_platforms``, without repetitions; raise when it is not valid.
+
+    ``None`` when the key is not set: ``ci typecheck`` then picks the platforms.
+    """
+    platforms = ci.get("typecheck_platforms")
+    if platforms is None:
+        return None
+    if (
+        not isinstance(platforms, list)
+        or not platforms
+        or any(p not in TYPECHECK_PLATFORMS for p in platforms)
+    ):
+        raise ConfigError(
+            f"{config_file}: [ci] typecheck_platforms must be a non-empty list of "
+            f"'windows', 'linux' and 'macos', got {platforms!r}"
+        )
+    return list(dict.fromkeys(platforms))
 
 
 def _check_linux(config_file: Path, linux: dict) -> None:

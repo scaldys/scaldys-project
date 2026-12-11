@@ -21,7 +21,8 @@ for your project interactively instead, run ``scaldys-project config new``;
 
 In a uv workspace, the same file can also sit at the workspace root.  There
 it provides defaults: each member's file is merged over it section by
-section, key by key, and ``[format]`` is read from the root file only.  See
+section, key by key, and ``[format]`` and ``[ci]`` are read from the root
+file only.  See
 :ref:`uv_workspaces`.
 
 .. literalinclude:: ../../../../../scaldys-project.toml

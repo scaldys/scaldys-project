@@ -210,6 +210,10 @@ directory, shows a summary, and writes the file once confirmed:
 6. **Formatting** — the Markdown files and folders ``format`` formats (not
    asked in a workspace member, whose ``[format]`` is the root's).
 
+``[ci] typecheck_platforms`` is not asked: the file lists it commented out,
+with its default (no ``[ci]`` in a workspace member, whose ``[ci]`` is the
+root's).
+
 At the root of a virtual workspace only the deployment mode (the default of
 the members), the Linux architectures and the Markdown files are asked.
 
@@ -345,7 +349,8 @@ in the terminal output:
 
 1. ``uv run ruff check .`` — Python lint
 2. ``uv run ruff format --diff .`` — format check (no rewrite)
-3. ``uv sync && uv run pyright ./src ./tests`` — Python type checking
+3. ``uv sync && uv run pyright ./src ./tests`` — Python type checking, once
+   per platform (see ``ci typecheck``)
 4. ``uv run mdformat --check <targets>`` — Markdown format check
 5. ``uv run sphinx-lint docs/`` — RST documentation lint
 
@@ -412,6 +417,44 @@ In a uv workspace it runs ``uv sync --all-packages`` instead (a bare
   what is checked;
 - otherwise it passes every member's source root and ``tests/`` folder, for
   example ``uv run pyright packages/app/src packages/app/tests ...``.
+
+**One run per platform.**  pyright checks the code as it behaves on one
+platform: ``sys.platform`` and ``os.name`` checks, and the platform modules of
+the standard library (``winreg``, ``fcntl``), are evaluated for the computer it
+runs on.  A code path that only another platform reaches is not checked, and
+CI on that platform finds its errors first.  pyright never runs the code, so
+``--pythonplatform`` lets any computer check for every platform, macOS
+included.  ``ci typecheck`` runs pyright once for each platform of the
+project:
+
+- ``[ci] typecheck_platforms`` of the root (or project)
+  ``scaldys-project.toml``, when it is set, for example
+  ``["windows", "linux", "macos"]``;
+- otherwise the platform scaldys-project runs on, then every platform with a
+  ``[windows]`` or ``[linux]`` section in a ``scaldys-project.toml`` of the
+  project (the workspace root's or a member's).  A project with no platform
+  section is checked for this computer only, as before.
+
+The run for this computer is the plain ``uv run pyright``; another platform
+adds ``--pythonplatform Windows``, ``Linux`` or ``Darwin`` (macOS).  Each run
+is announced (``Platform: linux``); a failing run does not stop the others,
+and the step fails naming the platforms that failed:
+
+.. code-block:: text
+
+    Running Python type check...
+      Platform: windows
+      Command: uv run pyright
+      0 errors, 0 warnings, 0 informations
+      Platform: linux
+      Command: uv run pyright --pythonplatform Linux
+      src/myapp/service.py:42:16 - error: "WindowsService" is not defined
+    Type check failed for: linux
+
+pyright reads the third-party packages of the local environment: a package
+installed only on another platform (a dependency with a ``sys_platform``
+marker) is missing there, so the code that uses it is not fully checked.  The
+result is close to, not the same as, a run on that platform.
 
 ----
 

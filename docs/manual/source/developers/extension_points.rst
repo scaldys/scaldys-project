@@ -36,7 +36,7 @@ breaking the design:
   check of ``ConfigGuardGroup`` validates it once before the command runs.)
   Extend ``config.py`` if new configuration keys are needed.  New keys are
   merged over the workspace root's file automatically; a workspace-wide
-  section must be special-cased in ``_merge_config()`` like ``[format]``.
+  section is added to ``WORKSPACE_SECTIONS``, like ``[format]`` and ``[ci]``.
   A new key of an existing section appears in ``scaldys-project config``
   automatically (it lists the dataclass fields); add it to
   ``render_config()`` in ``common/config_file.py`` (commented out, with its

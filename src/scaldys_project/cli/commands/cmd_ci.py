@@ -7,9 +7,11 @@ import typer
 from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn, TimeElapsedColumn
 
 from scaldys_project.cli.utils import console, current_workspace, workspace_root
-from scaldys_project.common.config import load_config
+from scaldys_project.common.config import CONFIG_FILE_NAME, CiConfig, load_config
 from scaldys_project.common.docs import check_ci_markdown_drift, get_markdown_target_files
+from scaldys_project.common.typecheck import pyright_platform_args, typecheck_platforms
 from scaldys_project.common.utils import log_command
+from scaldys_project.platforms import host_platform
 
 logger = logging.getLogger(__name__)
 
@@ -19,8 +21,12 @@ ci_app = typer.Typer(
 )
 
 
-def _run(cmd: list[str], *, quiet: bool = False) -> None:
-    """Run a subprocess at the workspace (or project) root; raise typer.Exit on failure."""
+def _run(cmd: list[str], *, quiet: bool = False, check: bool = True) -> int:
+    """
+    Run a subprocess at the workspace (or project) root and return its exit code.
+
+    With *check* (the default), a failure raises ``typer.Exit`` with its code.
+    """
     log_command(cmd)
     result = subprocess.run(cmd, cwd=workspace_root(), capture_output=True, text=True, check=False)
     if not quiet:
@@ -28,8 +34,9 @@ def _run(cmd: list[str], *, quiet: bool = False) -> None:
         for line in output.splitlines():
             if line.strip():
                 logger.info(f"  {line}")
-    if result.returncode != 0:
+    if check and result.returncode != 0:
         raise typer.Exit(result.returncode)
+    return result.returncode
 
 
 def _run_format_diff(cmd: list[str]) -> None:
@@ -74,26 +81,47 @@ def ci_format() -> None:
 
 @ci_app.command("typecheck")
 def ci_typecheck() -> None:
-    """Run pyright type checking."""
+    """Run pyright type checking, once per platform ([ci] typecheck_platforms)."""
     logger.info("[bold]Syncing Python dependencies...[/bold]")
     # A bare 'uv sync' in a workspace member uninstalls the other members.
     workspace = current_workspace()
     _run(["uv", "sync", "--all-packages"] if workspace else ["uv", "sync"], quiet=True)
     logger.info("[bold]Running Python type check...[/bold]")
+    root = workspace_root()
     if workspace is None:
-        _run(["uv", "run", "pyright", "./src", "./tests"])
-    elif _root_has_pyright_config(workspace.root):
-        # Let the root [tool.pyright] include/exclude decide what is checked.
-        _run(["uv", "run", "pyright"])
+        paths = ["./src", "./tests"]
+        config_files = [root / CONFIG_FILE_NAME]
     else:
-        # No root config: check every member's source root and tests/.
-        paths: list[str] = []
-        for member in workspace.members.values():
-            source_root = load_config(member.path, workspace.root).cython.source_root
-            for folder in (member.path / source_root, member.path / "tests"):
-                if folder.is_dir():
-                    paths.append(folder.relative_to(workspace.root).as_posix())
+        config_files = [root / CONFIG_FILE_NAME]
+        config_files += [m.path / CONFIG_FILE_NAME for m in workspace.members.values()]
+        if _root_has_pyright_config(workspace.root):
+            # Let the root [tool.pyright] include/exclude decide what is checked.
+            paths = []
+        else:
+            # No root config: check every member's source root and tests/.
+            paths = []
+            for member in workspace.members.values():
+                source_root = load_config(member.path, workspace.root).cython.source_root
+                for folder in (member.path / source_root, member.path / "tests"):
+                    if folder.is_dir():
+                        paths.append(folder.relative_to(workspace.root).as_posix())
+
+    host = host_platform()
+    # A workspace root without a file of its own: no [ci], the defaults apply.
+    ci = load_config(root).ci if (root / CONFIG_FILE_NAME).is_file() else CiConfig()
+    platforms = typecheck_platforms(ci, config_files, host)
+    if platforms == [host]:
         _run(["uv", "run", "pyright", *paths])
+        return
+    failed: list[str] = []
+    for platform in platforms:
+        logger.info(f"  [bold]Platform: {platform}[/bold]")
+        args = pyright_platform_args(platform, host)
+        if _run(["uv", "run", "pyright", *args, *paths], check=False) != 0:
+            failed.append(platform)
+    if failed:
+        logger.error(f"[bold red]Type check failed for: {', '.join(failed)}[/bold red]")
+        raise typer.Exit(1)
 
 
 def _root_has_pyright_config(root: Path) -> bool:

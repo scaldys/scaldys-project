@@ -43,7 +43,9 @@ from scaldys_project.common.config import (
     SOURCE_DEFAULT,
     SOURCE_PROJECT,
     SOURCE_ROOT,
+    WORKSPACE_SECTIONS,
     AppConfig,
+    CiConfig,
     ConfigData,
     ConfigError,
     CythonConfig,
@@ -74,6 +76,7 @@ _DEFAULTS: dict[str, Any] = {
     "linux": LinuxConfig(),
     "docs": DocsConfig(),
     "format": FormatConfig(),
+    "ci": CiConfig(),
 }
 
 _SOURCE_STYLES = {
@@ -121,7 +124,7 @@ def effective_settings(raw: ConfigData) -> list[tuple[str, str, Any, str]]:
     Return every setting as ``(section, key, value, source)``.
 
     The value that applies, from the files (a platform key falls back to
-    ``[app]``) or the default; for a member, ``[format]`` is the root's.
+    ``[app]``) or the default; for a member, ``[format]`` and ``[ci]`` are the root's.
     A platform ``deployment_mode`` that nothing sets has the value ``None``:
     it is required.
     """
@@ -189,7 +192,7 @@ def show_config(path: Path) -> bool:
     table.add_column("From")
     previous = None
     for section, key, value, source in effective_settings(raw):
-        if (raw.member and section == "format") or (
+        if (raw.member and section in WORKSPACE_SECTIONS) or (
             is_virtual_root(path) and section in ("cython", "docs")
         ):
             continue

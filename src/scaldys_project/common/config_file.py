@@ -43,7 +43,7 @@ class ConfigAnswers:
         The Markdown files ``format`` formats; ``None``: the default discovery.
     kind : str
         ``"project"`` (a standalone project), ``"member"`` (a member of a uv
-        workspace: no ``[format]``, which is the root's) or ``"virtual_root"``
+        workspace: no ``[format]`` or ``[ci]``, which are the root's) or ``"virtual_root"``
         (the root of a virtual workspace: the defaults of the members, no
         project settings).
     """
@@ -161,5 +161,12 @@ def render_config(answers: ConfigAnswers) -> str:
             )
         else:
             lines.append(f"markdown_targets = {_value(a.markdown_targets)}")
+        lines += [
+            "",
+            "[ci]",
+            "# The platforms 'ci typecheck' checks with pyright (--pythonplatform); default:",
+            "# this computer's and those with a [windows] or [linux] section.",
+            '# typecheck_platforms = ["windows", "linux", "macos"]',
+        ]
 
     return "\n".join(lines) + "\n"

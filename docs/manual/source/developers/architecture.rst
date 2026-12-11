@@ -44,6 +44,7 @@ The module layout mirrors this split:
     │   ├── config.py           # scaldys-project.toml loading, validation and dataclasses
     │   ├── config_file.py      # render_config(): the text of a new scaldys-project.toml
     │   ├── docs.py             # DocumentationBuilder (Sphinx)
+    │   ├── typecheck.py        # the platforms of ci typecheck (pyright --pythonplatform)
     │   ├── utils.py            # Retry-safe file operations, log_command()
     │   └── workspace.py        # uv workspace discovery: Workspace, Member
     ├── platforms/
@@ -229,8 +230,17 @@ workspace root, ``[app]`` or the default); ``config`` uses it for its table.
 When ``workspace_root`` is given and differs from ``project_path`` (a uv
 workspace member), the root ``scaldys-project.toml`` is read first and the
 member's file is merged over it section by section, key by key
-(``_merge_config()``).  ``[format]`` is always taken from the root.  The
+(``_merge_config()``).  The workspace-wide sections, ``[format]`` and
+``[ci]`` (``WORKSPACE_SECTIONS``), are always taken from the root.  The
 merged result is validated like a single file.
+
+``ci typecheck`` reads ``[ci]`` of the root and, when ``typecheck_platforms``
+is unset, the raw files of the root and every member
+(``common/typecheck.py``, ``declared_platforms()``): a ``[windows]`` or
+``[linux]`` section declares a platform, even one that only takes defaults.
+``typecheck_platforms()`` returns the platforms in order, this computer's
+first; ``pyright_platform_args()`` gives ``--pythonplatform`` for the others.
+``cmd_ci._run(check=False)`` lets every platform run before the step fails.
 
 The config object is accessed throughout the codebase via ``self.env.config``
 (for step classes) or ``self.config`` (inside ``BaseBuildEnvironment``

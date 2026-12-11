@@ -415,3 +415,32 @@ deployment_mode = "wheel_only"
 #
 # scaldys-project formats only README.md to avoid touching notes or draft files.
 markdown_targets = ["README.md"]
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# [ci] — CI check settings (scaldys-project ci)
+# ══════════════════════════════════════════════════════════════════════════════
+#
+# In a uv workspace, only the workspace root's [ci] is read.
+#
+# If the [ci] section is omitted entirely, all defaults below apply.
+
+# [ci]
+
+# typecheck_platforms
+#
+# The platforms "ci typecheck" checks the code for: pyright runs once for each,
+# with --pythonplatform (Windows, Linux, Darwin). pyright never runs the code: it
+# evaluates sys.platform and os.name checks as that platform would, so any computer
+# can check for every platform, macOS included. A third-party package installed only
+# on another platform (a dependency with a sys_platform marker) is not in the local
+# environment, so the code that uses it is not fully checked.
+#
+# Accepted values: a non-empty list of "windows", "linux" and "macos".
+#
+# Default: unset — the platform scaldys-project runs on, then every platform with a
+# [windows] or [linux] section in a scaldys-project.toml of the project (the
+# workspace root's or a member's). A project with no platform section is checked
+# for this computer only, as before.
+#
+# typecheck_platforms = ["windows", "linux", "macos"]

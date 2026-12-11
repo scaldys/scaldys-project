@@ -27,8 +27,8 @@ Place ``scaldys-project.toml`` alongside ``pyproject.toml`` in your project root
         packaging/windows/
 
 In a uv workspace, a ``scaldys-project.toml`` at the workspace root provides
-defaults that each member's file is merged over, and ``[format]`` is read
-from the root only.  A member may rely on the root's file alone.  See
+defaults that each member's file is merged over, and ``[format]`` and
+``[ci]`` are read from the root only.  A member may rely on the root's file alone.  See
 :ref:`uv_workspaces`.
 
 Creating and showing the file
@@ -371,6 +371,34 @@ Controls target files and directories for Markdown and code formatting.
 
 See :ref:`markdown_formatting_guide` for details on Markdown formatting and CI checks.
 
+``[ci]``
+--------
+
+Settings of the CI checks (``scaldys-project ci``).  In a uv workspace,
+``[ci]`` is read from the workspace root's ``scaldys-project.toml`` only.
+
+.. code-block:: toml
+
+    [ci]
+    typecheck_platforms = ["windows", "linux", "macos"]
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 15 60
+
+   * - Key
+     - Default
+     - Description
+   * - ``typecheck_platforms``
+     - unset
+     - The platforms ``ci typecheck`` checks the code for: pyright runs once
+       for each, with ``--pythonplatform``.  A non-empty list of
+       ``"windows"``, ``"linux"`` and ``"macos"``; any computer can check for
+       every platform.  When unset: the platform scaldys-project runs on,
+       then every platform with a ``[windows]`` or ``[linux]`` section in a
+       ``scaldys-project.toml`` of the project (the root's or a member's).
+       See ``ci typecheck`` in :ref:`cli_usage`.
+
 Complete example
 ================
 
@@ -398,6 +426,9 @@ Complete example
 
     [format]
     markdown_targets = ["README.md", "docs/manual"]
+
+    [ci]
+    typecheck_platforms = ["windows", "linux", "macos"]
 
 Annotated reference file
 ========================
@@ -454,3 +485,6 @@ defaults apply.  The file itself and ``deployment_mode`` have none (see
      - ``[]`` (no documentation distributed)
    * - ``format.markdown_targets``
      - ``None`` (auto-discovery: ``README.md`` + MkDocs docs)
+   * - ``ci.typecheck_platforms``
+     - unset (this computer's platform, then those with a ``[windows]`` or
+       ``[linux]`` section)

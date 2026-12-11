@@ -15,6 +15,27 @@
     - Logo files in ``media/branding/`` (logos, icon, emblem, ``.ico``, favicon),
       made by scaldys-branding. The README and the manual (``html_logo``,
       ``html_favicon``) show them.
+    - ``ci typecheck`` runs pyright once per platform, with
+      ``--pythonplatform`` for the platforms other than this computer's, so
+      that an error in a code path only another platform reaches (a
+      ``sys.platform`` check) is found locally, not first by CI on that
+      platform. The platforms: the new ``[ci] typecheck_platforms``
+      (``"windows"``, ``"linux"``, ``"macos"``; macOS is checked from any
+      computer), else this computer's and every platform with a ``[windows]``
+      or ``[linux]`` section in the project's files (the workspace root's or a
+      member's). Each run is announced; a failing platform does not stop the
+      others, and the step names the platforms that failed. A project with no
+      platform section is checked as before, once.
+    - ``[ci]``, a workspace-wide section like ``[format]``: in a uv
+      workspace it is read from the root file only. ``config`` shows it;
+      ``config new`` lists ``typecheck_platforms`` commented out.
+
+**Docs**:
+    - ``ci typecheck`` (one run per platform, what ``--pythonplatform``
+      checks and its limit: packages installed only on another platform), the
+      ``[ci]`` section in the configuration page, the reference
+      ``scaldys-project.toml``, the uv workspaces page and the architecture
+      page (``common/typecheck.py``, ``WORKSPACE_SECTIONS``).
 
 
 [0.51.0] - 2026-12-06

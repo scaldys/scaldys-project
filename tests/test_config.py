@@ -381,3 +381,44 @@ def test_the_manual_includes_the_reference_file():
         _ROOT / "scaldys-project.toml"
     )
     assert ".. code-block:: toml" not in text
+
+
+# --- [ci] -------------------------------------------------------------------------
+
+
+def test_ci_typecheck_platforms_default_to_unset(tmp_path):
+    _write_config(tmp_path, "")
+    assert load_config(tmp_path).ci.typecheck_platforms is None
+
+
+def test_ci_typecheck_platforms_are_read_without_repetitions(tmp_path):
+    _write_config(tmp_path, '[ci]\ntypecheck_platforms = ["linux", "macos", "linux"]\n')
+    assert load_config(tmp_path).ci.typecheck_platforms == ["linux", "macos"]
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["[]", '"linux"', '["linux", "darwin"]', '["Windows"]', "[1]"],
+)
+def test_ci_typecheck_platforms_must_be_known_platforms(tmp_path, value):
+    _write_config(tmp_path, f"[ci]\ntypecheck_platforms = {value}\n")
+    with pytest.raises(ConfigError, match=r"\[ci\] typecheck_platforms must be"):
+        load_config(tmp_path)
+
+
+def test_ci_of_a_member_is_the_roots(tmp_path):
+    member = tmp_path / "packages" / "lib"
+    member.mkdir(parents=True)
+    _write_config(tmp_path, '[ci]\ntypecheck_platforms = ["linux"]\n')
+    (member / "scaldys-project.toml").write_text(
+        '[ci]\ntypecheck_platforms = ["macos"]\n', encoding="utf-8"
+    )
+    raw = read_config_data(member, tmp_path)
+    assert setting_source(raw, "ci", "typecheck_platforms") == SOURCE_ROOT
+    assert load_config(member, tmp_path).ci.typecheck_platforms == ["linux"]
+
+
+def test_ci_of_a_standalone_project_is_its_own(tmp_path):
+    _write_config(tmp_path, '[ci]\ntypecheck_platforms = ["windows"]\n')
+    raw = read_config_data(tmp_path)
+    assert setting_source(raw, "ci", "typecheck_platforms") == SOURCE_PROJECT

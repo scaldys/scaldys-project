@@ -1,5 +1,6 @@
 """CLI tests: --package / --all-packages run once per target, libraries first."""
 
+import logging
 import re
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -255,3 +256,111 @@ def test_summary_standalone_project(tmp_path, monkeypatch):
     assert "Clean all: solo" not in result.output
     assert "Clean all summary" in result.output
     assert _summary_rows(result.output) == [["solo", "3.4.5", "ok"]]
+
+
+# ---------------------------------------------------------------------------
+# ci typecheck: one pyright run per platform
+# ---------------------------------------------------------------------------
+
+
+def _typecheck(tmp_workspace, monkeypatch, host: str, returncodes=None):
+    """Run 'ci typecheck' at the root as if on *host*; return (result, pyright commands)."""
+    monkeypatch.chdir(tmp_workspace.root)
+    codes = iter(returncodes or [])
+    with (
+        patch("scaldys_project.cli.commands.cmd_ci.host_platform", return_value=host),
+        patch("scaldys_project.cli.commands.cmd_ci.subprocess.run") as run,
+    ):
+
+        def process(cmd, **_kwargs):
+            done = MagicMock(stdout="", stderr="")
+            done.returncode = next(codes, 0) if "pyright" in cmd else 0
+            return done
+
+        run.side_effect = process
+        result = runner.invoke(app, ["ci", "typecheck"])
+    pyright = [c.args[0][3:] for c in run.call_args_list if "pyright" in c.args[0]]
+    return result, pyright
+
+
+_PATHS = [
+    "packages/wsapp/src",
+    "packages/wsapp/tests",
+    "packages/wslib/src",
+    "packages/wslib/tests",
+]
+
+
+def test_ci_typecheck_checks_every_declared_platform(tmp_workspace, monkeypatch, caplog):
+    """A member's [windows] and [linux] sections: pyright for this computer, then Linux."""
+    caplog.set_level(logging.INFO)
+    config = tmp_workspace.app / "scaldys-project.toml"
+    config.write_text(config.read_text() + "\n[windows]\n\n[linux]\n", encoding="utf-8")
+    result, pyright = _typecheck(tmp_workspace, monkeypatch, host="windows")
+    assert result.exit_code == 0, result.output
+    assert pyright == [_PATHS, ["--pythonplatform", "Linux", *_PATHS]]
+    assert "Platform: windows" in caplog.text
+    assert "Platform: linux" in caplog.text
+
+
+def test_ci_typecheck_on_linux_checks_windows(tmp_workspace, monkeypatch):
+    """The other way round: on Linux, the Windows run gets --pythonplatform Windows."""
+    root_config = tmp_workspace.root / "scaldys-project.toml"
+    root_config.write_text(root_config.read_text() + "\n[windows]\n", encoding="utf-8")
+    result, pyright = _typecheck(tmp_workspace, monkeypatch, host="linux")
+    assert result.exit_code == 0, result.output
+    assert pyright == [_PATHS, ["--pythonplatform", "Windows", *_PATHS]]
+
+
+def test_ci_typecheck_platforms_from_the_root_ci(tmp_workspace, monkeypatch):
+    """[ci] typecheck_platforms of the root replaces the declared platforms, macOS included."""
+    root_config = tmp_workspace.root / "scaldys-project.toml"
+    root_config.write_text(
+        root_config.read_text() + '\n[ci]\ntypecheck_platforms = ["windows", "linux", "macos"]\n',
+        encoding="utf-8",
+    )
+    result, pyright = _typecheck(tmp_workspace, monkeypatch, host="windows")
+    assert result.exit_code == 0, result.output
+    assert pyright == [
+        _PATHS,
+        ["--pythonplatform", "Linux", *_PATHS],
+        ["--pythonplatform", "Darwin", *_PATHS],
+    ]
+
+
+def test_ci_typecheck_runs_every_platform_and_names_the_failed_ones(
+    tmp_workspace, monkeypatch, caplog
+):
+    """A failing platform does not stop the others; the step fails and names it."""
+    caplog.set_level(logging.INFO)
+    root_config = tmp_workspace.root / "scaldys-project.toml"
+    root_config.write_text(
+        root_config.read_text() + '\n[ci]\ntypecheck_platforms = ["windows", "linux", "macos"]\n',
+        encoding="utf-8",
+    )
+    result, pyright = _typecheck(tmp_workspace, monkeypatch, host="windows", returncodes=[0, 1, 0])
+    assert result.exit_code == 1
+    assert len(pyright) == 3
+    assert "Type check failed for: linux" in caplog.text
+
+
+def test_ci_typecheck_without_a_root_file(tmp_workspace, monkeypatch):
+    """A workspace root without scaldys-project.toml: no [ci], the declared platforms apply."""
+    (tmp_workspace.root / "scaldys-project.toml").unlink()
+    config = tmp_workspace.app / "scaldys-project.toml"
+    config.write_text(config.read_text() + "\n[linux]\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_workspace.app)
+    with (
+        patch("scaldys_project.cli.commands.cmd_ci.host_platform", return_value="windows"),
+        patch("scaldys_project.cli.commands.cmd_ci.subprocess.run") as run,
+    ):
+        run.return_value.returncode = 0
+        run.return_value.stdout = ""
+        run.return_value.stderr = ""
+        result = runner.invoke(app, ["ci", "typecheck"])
+    assert result.exit_code == 0, result.output
+    pyright = [c.args[0][3:] for c in run.call_args_list if "pyright" in c.args[0]]
+    assert [args[:2] for args in pyright] == [
+        ["packages/wsapp/src", "packages/wsapp/tests"],
+        ["--pythonplatform", "Linux"],
+    ]

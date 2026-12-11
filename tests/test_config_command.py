@@ -208,7 +208,7 @@ def test_config_shows_the_settings_and_where_they_come_from(solo):
     result = runner.invoke(app, ["config"])
     assert result.exit_code == 0, result.output
     out = result.output
-    for text in ("solo 1.0.0", "valid", "[app]", "[linux]", "[format]", "architectures"):
+    for text in ("solo 1.0.0", "valid", "[app]", "[linux]", "[format]", "[ci]", "architectures"):
         assert text in out, text
     assert "pyinstaller" in out
     for source in (SOURCE_PROJECT, SOURCE_DEFAULT, SOURCE_APP):
@@ -256,7 +256,8 @@ def test_effective_settings_cover_every_key(tmp_workspace):
     assert rows[("linux", "manylinux")] == ("2_28", SOURCE_DEFAULT)
     assert rows[("windows", "console")] == (True, SOURCE_DEFAULT)
     assert ("linux", "console") not in rows  # Linux has no console setting
-    assert len(rows) == 21
+    assert rows[("ci", "typecheck_platforms")] == (None, SOURCE_DEFAULT)
+    assert len(rows) == 22
 
 
 def test_effective_settings_console_from_app(tmp_workspace):
@@ -396,6 +397,7 @@ def test_render_config_is_valid_toml(kind, mode):
     assert ("bundle_pyruntime" in data["app"]) is (mode == "pyruntime")
     assert ("cython" in data) is (kind != "virtual_root")
     assert ("format" in data) is (kind != "member")
+    assert ("ci" in data) is (kind != "member")  # workspace-wide, as [format]
     if kind != "virtual_root":
         assert data["app"]["exe_name"] == "demo-cli"
         assert data["cython"]["compiled_modules"] == ["demo.core"]
@@ -407,6 +409,8 @@ def test_render_config_documents_what_it_does_not_set():
     assert "# exe_name" in text
     assert "# console = true" in text
     assert "# markdown_targets" in text
+    assert '# typecheck_platforms = ["windows", "linux", "macos"]' in text
+    assert tomllib.loads(text)["ci"] == {}
     assert "# bundle_pyruntime" in text
     assert "configuration.html" in text
     assert "markdown_targets" not in tomllib.loads(text).get("format", {})
