@@ -35,6 +35,9 @@
       ``main``: it first checks that the tagged commit is on ``main`` and
       fails otherwise, publishing nothing. GitHub cannot filter a tag push
       by branch.
+    - The documentation workflow (``docs.yml``) deploys the manual to GitHub
+      Pages only from ``main``, for a tag or a manual run alike: the same
+      check, deploying nothing otherwise.
 
 **Docs**:
     - ``ci typecheck`` (one run per platform, what ``--pythonplatform``

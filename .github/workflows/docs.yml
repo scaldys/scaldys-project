@@ -1,5 +1,8 @@
 name: Deploy Documentation
 
+# The manual of a release, deployed to GitHub Pages (public), from main only: on
+# a v* tag, or a manual run, the job first checks that the commit is on main and
+# deploys nothing otherwise. GitHub cannot filter a tag push by branch.
 on:
   push:
     tags:
@@ -26,6 +29,16 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # the history of main, for the check below
+
+      - name: Check that the commit is on main
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME is not on main: the manual is deployed from main only. Merge into main, push main, then tag a commit of main (or run the workflow on main)."
+            exit 1
+          fi
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v7

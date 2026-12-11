@@ -186,7 +186,10 @@ can never be published again::
 docs.yml
 --------
 
-Runs when a ``v*`` tag is pushed (or triggered manually via ``workflow_dispatch``)::
+Runs when a ``v*`` tag is pushed (or triggered manually via
+``workflow_dispatch``), and deploys only a commit on ``main``: the site is
+public, so the job first checks that the tagged commit (or the branch of a
+manual run) is on ``main`` and fails otherwise, deploying nothing::
 
     .github/workflows/docs.yml
 
@@ -215,6 +218,15 @@ Runs when a ``v*`` tag is pushed (or triggered manually via ``workflow_dispatch`
         runs-on: ubuntu-latest
         steps:
           - uses: actions/checkout@v6
+            with:
+              fetch-depth: 0
+          - name: Check that the commit is on main
+            run: |
+              git fetch --no-tags origin main
+              if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+                echo "::error::$GITHUB_REF_NAME is not on main: ..."
+                exit 1
+              fi
           - uses: astral-sh/setup-uv@v7
           - name: Install documentation dependencies
             run: uv sync --only-group dev
