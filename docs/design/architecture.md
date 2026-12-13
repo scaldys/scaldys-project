@@ -59,7 +59,8 @@ found by the platform's extension suffixes. `run_pyinstaller()` bundles the stag
 into an executable. `_build_wheel()` builds the wheel from the staged tree, passes it to
 `env.repair_wheel()` and returns its path.
 
-**WindowsPackager** (`platforms/windows.py`) owns the distribution layout and the
+**WindowsPackager** (`platforms/windows.py`; `Packager` is its former name, kept as an
+alias and re-exported by `windows/builder.py`) owns the distribution layout and the
 installer: `prepare_examples()` and `prepare_windows_files()` assemble the tree,
 `run_innosetup()` runs `ISCC.exe`.
 
@@ -89,15 +90,19 @@ progress bar. The step methods (`build_docs`, `build_internal_deps`, `build_exe`
    `pyproject.toml` upwards), in a workspace the selected members in topological order.
 
 1. **Builder construction.** `run_for_targets()` runs the command's action once per
-   target: `WindowsBuilder(path, verbose=verbose).main(...)`.
+   target: on a Windows host `WindowsBuilder(path, verbose=verbose).main(...)`, on a Linux
+   host `LinuxBuilder(path, verbose=verbose).main()`, which is built likewise. For
+   Windows:
 
    1. `WindowsBuilder.__init__` creates a `WindowsBuildEnvironment`.
    1. Its base, `BaseBuildEnvironment`, reads `name` and `version` from `pyproject.toml`,
       finds the uv workspace with `find_workspace()`, reads `scaldys-project.toml` with
       `load_config()` (merged over the workspace root's for a member), resolves
       `.python-version` (member first, then the workspace root) and finds `sphinx-build`.
-   1. `WindowsBuildEnvironment` then finds the Windows tools (`pyinstaller.exe`,
-      `ISCC.exe`) and resolves the Windows paths from the configuration.
+   1. `BuildEnvironment` finds `pyinstaller` in the environment and sets the shared
+      staging and wheel paths.
+   1. `WindowsBuildEnvironment` then finds `ISCC.exe` and resolves the Windows paths from
+      the configuration.
    1. `WindowsBuilder.__init__` creates `DocumentationBuilder(env)`, `Compiler(env)` and
       `WindowsPackager(env)`.
 
@@ -156,7 +161,7 @@ scaldys-project.toml  ──▶  load_config()  ──▶  BuildConfig
   files of the root and every member (`common/typecheck.py`, `declared_platforms()`): a
   `[windows]` or `[linux]` section declares a platform. `typecheck_platforms()` returns the
   platforms, this computer's first; `pyright_platform_args()` gives `--pythonplatform` for
-  the others.
+  the others. `cmd_ci._run(check=False)` lets every platform run before the step fails.
 
 The configuration is read once, at construction. Components use `self.env.config` (step
 classes) or `self.config` (environments) and never re-read the file.

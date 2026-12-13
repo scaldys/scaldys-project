@@ -60,6 +60,27 @@ jobs:
           cp -r build/user_guide/html/. build/site/
           cp -r build/developer_guide/html build/site/developer_guide
 
+      - name: Redirect the pages of the former manual
+        # Until 0.52 the site was one manual (/users/..., /developers/...); released
+        # versions print /users/topics/configuration.html. Keep the old links working.
+        run: |
+          stub() {
+            mkdir -p "build/site/$(dirname "$1")"
+            printf '<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=%s"><link rel="canonical" href="%s"><a href="%s">This page has moved.</a>\n' "$2" "$2" "$2" > "build/site/$1"
+          }
+          site=/scaldys-project
+          for page in overview installation quickstart cli_usage; do
+            stub "users/$page.html" "$site/$page.html"
+          done
+          for f in build/user_guide/html/topics/*.html; do
+            stub "users/topics/$(basename "$f")" "$site/topics/$(basename "$f")"
+          done
+          for page in architecture extension_points contributing publishing; do
+            stub "developers/$page.html" "$site/developer_guide/developers/$page.html"
+          done
+          stub developers/markdown_formatting.html "$site/topics/markdown_formatting.html"
+          stub developers/init_command.html https://github.com/scaldys/scaldys-project/blob/main/docs/design/init-command.md
+
       - name: Setup Pages
         uses: actions/configure-pages@v6
 

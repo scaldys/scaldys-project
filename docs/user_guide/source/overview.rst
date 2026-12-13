@@ -59,11 +59,11 @@ The build pipeline at a glance
     Your project
          │
          ▼
-    ┌─────────────┐     Sphinx        ┌──────────────────────────┐
-    │  docs/      │ ────────────────▶│ build/<name>/html/       │
-    │ user_guide/ │                   └──────────────┬───────────┘
-    │  dev_guide/ │                                  │
-    └─────────────┘                                  │ public_doc_dirs → installer
+    ┌──────────────────┐  Sphinx      ┌──────────────────────────┐
+    │ docs/            │ ───────────▶│ build/<name>/html/       │
+    │  user_guide/     │              └──────────────┬───────────┘
+    │  developer_guide/│                             │
+    └──────────────────┘                             │ public_doc_dirs → installer
     ┌─────────────┐   Cython (opt.)  ┌─────────────────────────────┐
     │  src/       │ ───────────────▶│ build/compiled/             │
     │  myapp/     │                  └───────────────┬─────────────┘

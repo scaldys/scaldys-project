@@ -25,7 +25,8 @@
       workspaces, ``init``, Markdown formatting), linked from the Developer
       Guide's architecture page. The *Markdown Formatting* page moves to the
       User Guide's topics. Pages of the old site moved: ``/users/…`` is now at
-      the root, ``/developers/…`` under ``/developer_guide/developers/``.
+      the root, ``/developers/…`` under ``/developer_guide/developers/``;
+      the old addresses redirect to the new pages.
 
 
 [0.52.0] - 2026-12-11

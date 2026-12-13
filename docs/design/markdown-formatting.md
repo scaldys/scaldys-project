@@ -42,17 +42,22 @@ In a uv workspace, `[format]` is read from the root only, and the commands run a
 The CI workflow has its own `mdformat --check` step, which can drift from
 `markdown_targets`. `check_ci_markdown_drift()` (`common/docs.py`) reads
 `.github/workflows/ci.yml`, takes the arguments of the first line that runs `mdformat`
-(without options and shell operators), and compares them, as a set of POSIX paths, with the
-configured targets (or the discovered files when none are configured). When they differ,
+(without options and shell operators), and compares them, as sorted lists of POSIX paths
+(a repeated argument counts), with the configured targets (or the discovered files when
+none are configured). When they differ,
 `ci markdown` logs a warning naming both lists; the check itself still runs. A project
 without the workflow, or without an `mdformat` step, gets no warning.
 
 ## Key decisions
 
-- mdformat replaced Prettier run through `pre-commit` (see the CHANGELOG): it is pure
-  Python, runs with `uv run` without Node.js, npm or `pre-commit`, enforces CommonMark, and
-  gives deterministic diffs (list numbering, code fences, indentation, blank lines).
+- mdformat: pure Python, runs with `uv run`, enforces CommonMark, and gives deterministic
+  diffs (list numbering, code fences, indentation, blank lines).
 - Markdown is checked and fixed with the same command idioms as Python (`ci …` /
   `format …`), so the local workflow is the same for both.
 - Explicit targets, with a drift warning instead of generating the CI step: the workflow
   stays a plain file the project owns.
+
+## Alternatives considered
+
+- Prettier run through `pre-commit`, used before mdformat (see the CHANGELOG): it needs
+  Node.js and npm, and a second tool chain beside uv for one file type.

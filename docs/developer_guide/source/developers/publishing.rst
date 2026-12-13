@@ -239,6 +239,8 @@ manual run) is on ``main`` and fails otherwise, deploying nothing::
               mkdir -p build/site
               cp -r build/user_guide/html/. build/site/
               cp -r build/developer_guide/html build/site/developer_guide
+          # (abridged) Redirect the pages of the former manual: small HTML stubs
+          # at /users/... and /developers/... that point to their new place.
           - uses: actions/configure-pages@v5
           - uses: actions/upload-pages-artifact@v3
             with:

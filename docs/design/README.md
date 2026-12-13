@@ -9,3 +9,6 @@ the same change as the design. The developer guide gives the overview and links 
 | [uv-workspaces.md](uv-workspaces.md) | Workspace discovery, internal dependencies, target selection and building the internal wheels |
 | [init-command.md](init-command.md) | How `init` downloads, copies and renames scaldys-template |
 | [markdown-formatting.md](markdown-formatting.md) | mdformat, the selection of Markdown files and CI drift detection |
+
+The decisions behind them are listed in each document's "Key decisions"; there are no
+Architecture Decision Records (`docs/adr/`) yet. Record new significant decisions there.

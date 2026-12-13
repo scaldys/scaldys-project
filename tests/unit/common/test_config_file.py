@@ -1,10 +1,15 @@
 """Unit tests of ``scaldys_project.common.config_file``: the scaldys-project.toml written."""
 
 import tomllib
+from pathlib import Path
 
 import pytest
 
-from scaldys_project.common.config_file import ConfigAnswers, render_config
+from scaldys_project.common.config_file import (
+    CONFIG_REFERENCE_URL,
+    ConfigAnswers,
+    render_config,
+)
 
 pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("info_logs")]
 
@@ -44,3 +49,12 @@ def test_render_config_documents_what_it_does_not_set():
     assert "# bundle_pyruntime" in text
     assert "configuration.html" in text
     assert "markdown_targets" not in tomllib.loads(text).get("format", {})
+
+
+def test_the_config_reference_url_names_a_page_of_the_user_guide():
+    """The URL printed in messages and file headers points to a page that exists."""
+    site = "https://scaldys.github.io/scaldys-project/"
+    assert CONFIG_REFERENCE_URL.startswith(site)
+    page = CONFIG_REFERENCE_URL.removeprefix(site).removesuffix(".html") + ".rst"
+    root = Path(__file__).resolve().parents[3]
+    assert (root / "docs" / "user_guide" / "source" / page).is_file()
