@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="media/branding/scaldys-project_logo.svg" alt="Scaldys Project logo" width="420">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="media/branding/scaldys-project_logo_light.svg">
+    <img src="media/branding/scaldys-project_logo_dark.svg" alt="Scaldys Project logo" width="420">
+  </picture>
 </p>
 
 # scaldys-project

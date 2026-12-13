@@ -26,5 +26,5 @@ html_theme = "sphinx_rtd_theme"
 # html_theme = "pydata_sphinx_theme"
 html_static_path = ["_static"]
 # Logo and favicon from scaldys-branding (copied into media/branding/ at the repository root)
-html_logo = "../../../media/branding/scaldys-project_logo.svg"
+html_logo = "../../../media/branding/scaldys-project_logo_dark.svg"
 html_favicon = "../../../media/branding/scaldys-project_favicon.ico"
