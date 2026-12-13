@@ -50,6 +50,7 @@ def test_clean_workspace_package_selection(tmp_workspace, monkeypatch):
     assert result.exit_code == 0, result.output
     mock_builder.assert_called_once_with(tmp_workspace.app, verbose=False)
     mock_builder.return_value.clean_docs.assert_called_once()
+    assert "Clean docs summary" in result.output
 
 
 def test_clean_workspace_all_packages(tmp_workspace, monkeypatch):

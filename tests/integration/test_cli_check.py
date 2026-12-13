@@ -1,4 +1,4 @@
-"""The ``check`` command, for a standalone project and a workspace."""
+"""The ``check`` command in a workspace: --all-packages."""
 
 from unittest.mock import patch
 

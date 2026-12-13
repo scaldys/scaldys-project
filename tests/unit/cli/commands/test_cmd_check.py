@@ -59,9 +59,10 @@ def _linux_environment(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
 
 
 def test_check_covers_linux_when_the_project_packages_for_it(tmp_path, monkeypatch):
+    """The Linux check runs for the first configured architecture."""
     path = make_configured_project(
         tmp_path / "demo-app",
-        '[linux]\ndeployment_mode = "pyinstaller"\narchitectures = ["aarch64"]\n',
+        '[linux]\ndeployment_mode = "pyinstaller"\narchitectures = ["aarch64", "x86_64"]\n',
     )
     monkeypatch.chdir(path)
     _windows_builder(monkeypatch, "wheel_only")

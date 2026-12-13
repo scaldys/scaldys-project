@@ -1,4 +1,4 @@
-"""The ``build`` command: platforms per host and --package / --all-packages."""
+"""The ``build`` command: the --arch and --native options, and --package / --all-packages."""
 
 from unittest.mock import patch
 

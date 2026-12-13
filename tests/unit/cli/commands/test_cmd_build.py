@@ -2,7 +2,7 @@
 
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock, call
+from unittest.mock import DEFAULT, MagicMock, call
 
 import pytest
 import typer
@@ -18,8 +18,24 @@ DEFAULTS = {"verbose": False, "packages": None, "all_packages": False}
 
 @pytest.fixture
 def builders(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
-    """The Windows, native Linux and container builds, replaced by mocks."""
-    mocks = SimpleNamespace(windows=MagicMock(), linux=MagicMock(), container=MagicMock())
+    """
+    The Windows, native Linux and container builds, replaced by mocks.
+
+    ``linux_builds`` records ``(arch, in a container)`` of every Linux build, in the
+    order they run.
+    """
+    mocks = SimpleNamespace(
+        windows=MagicMock(), linux=MagicMock(), container=MagicMock(), linux_builds=[]
+    )
+
+    def native(path: Path, **kwargs: object) -> object:
+        mocks.linux_builds.append((kwargs.get("arch"), False))  # build all: the host's
+        return DEFAULT
+
+    mocks.linux.side_effect = native
+    mocks.container.side_effect = lambda path, arch, **kwargs: mocks.linux_builds.append(
+        (arch, True)
+    )
     monkeypatch.setattr(cmd_build, "WindowsBuilder", mocks.windows)
     monkeypatch.setattr(cmd_build, "LinuxBuilder", mocks.linux)
     monkeypatch.setattr(cmd_build, "build_in_container", mocks.container)
@@ -29,12 +45,6 @@ def builders(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
 def _host(monkeypatch: pytest.MonkeyPatch, system: str, machine: str = "x86_64") -> None:
     monkeypatch.setattr(cmd_build, "host_platform", lambda: system)
     monkeypatch.setattr(cmd_build.platform, "machine", lambda: machine)
-
-
-def _linux_builds(builders: SimpleNamespace) -> list[tuple[str, bool]]:
-    """``(arch, in a container)`` of every Linux build, natives first."""
-    native = [(c.kwargs["arch"], False) for c in builders.linux.call_args_list]
-    return native + [(c.args[1], True) for c in builders.container.call_args_list]
 
 
 @pytest.mark.parametrize(
@@ -100,7 +110,7 @@ def test_build_linux_builds_the_host_architecture_by_default(
 
     cmd_build.build_linux(arch=None, container=None, **DEFAULTS)
 
-    assert _linux_builds(builders) == [(arch, False)]
+    assert builders.linux_builds == [(arch, False)]
 
 
 @pytest.mark.parametrize(
@@ -120,7 +130,7 @@ def test_build_linux_builds_natively_or_in_a_container(
 
     cmd_build.build_linux(arch="aarch64", container=container, **DEFAULTS)
 
-    assert _linux_builds(builders) == [("aarch64", in_container)]
+    assert builders.linux_builds == [("aarch64", in_container)]
 
 
 def test_build_linux_in_a_container_uses_the_configured_manylinux(tmp_path, monkeypatch, builders):
@@ -137,17 +147,20 @@ def test_build_linux_in_a_container_uses_the_configured_manylinux(tmp_path, monk
     [
         ("windows", "AMD64", True, [("x86_64", True), ("aarch64", True)]),
         ("linux", "x86_64", False, [("x86_64", False), ("aarch64", True)]),
-        ("linux", "aarch64", False, [("aarch64", False), ("x86_64", True)]),
+        ("linux", "aarch64", False, [("x86_64", True), ("aarch64", False)]),
     ],
     ids=["windows", "linux x86_64", "linux aarch64"],
 )
 def test_build_platforms_builds_what_the_host_can(
     project: Path, monkeypatch, builders, host, machine, windows, linux
 ):
-    """Windows natively on Windows; the host's architecture natively, the others in containers."""
+    """
+    Windows natively on Windows; the host's architecture natively, the others in
+    containers, in the order of ``[linux] architectures``.
+    """
     _host(monkeypatch, host, machine)
 
     cmd_build.build_platforms(**DEFAULTS)
 
     assert builders.windows.return_value.build_distribution.called is windows
-    assert _linux_builds(builders) == linux
+    assert builders.linux_builds == linux

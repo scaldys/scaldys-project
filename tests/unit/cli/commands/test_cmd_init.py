@@ -28,7 +28,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("info_logs")]
 
 @pytest.fixture
 def work(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """An empty working directory (``init`` is answered not to run git or uv sync)."""
+    """An empty working directory, the current one."""
     path = tmp_path / "work"
     path.mkdir()
     monkeypatch.chdir(path)
