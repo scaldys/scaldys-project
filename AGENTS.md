@@ -127,17 +127,19 @@ Instructions for AI coding agents (and humans) working in this repository.
 ## Python testing
 
 - Unit tests in `tests/unit/` mirror the package 1-to-1 (`src/<package>/io/reader.py` →
-  `tests/unit/io/test_reader.py`); cross-module, CLI and filesystem workflows go in
-  `tests/integration/`. Each test module sets `pytestmark = pytest.mark.unit` (or
-  `integration`), plus `slow` when its tests take seconds.
+  `tests/unit/io/test_reader.py`) and call that module directly (`tmp_path` files and other
+  project modules are fine). Integration tests in `tests/integration/` go through an entry
+  point (the CLI, a library's public API in a whole workflow) or run real programs or builds;
+  they MUST NOT repeat a unit test's assertions. Each test module sets
+  `pytestmark = pytest.mark.unit` (or `integration`), plus `slow` when its tests take seconds.
 - pytest with plain `assert`. Fixtures in the nearest `conftest.py`; use
   `pytest.mark.parametrize` for variations of the same behavior.
 - Test behavior through public interfaces, not private helpers or implementation details.
 - A bug fix starts with a test that fails without the fix.
 - Tests are deterministic and isolated: no network, no dependence on test order, `tmp_path`
   for files, time and randomness injected or frozen.
-- Prefer real objects and small fakes over mocks. Mock only at system boundaries (network,
-  clock, external services).
+- Prefer real objects and small fakes over mocks. Mock only at boundaries: network, clock,
+  external programs and services, and project classes that drive them (in callers' tests).
 - Detailed conventions: the `python-write-tests` skill.
 
 ## Python application rules
@@ -158,8 +160,8 @@ Instructions for AI coding agents (and humans) working in this repository.
 | `README.md` | What the project is, installation, quick start. Short; links into `docs/`. |
 | `docs/user_guide/` | For users: installation, CLI commands and options, workflows, configuration reference. |
 | `docs/library_guide/` (if present) | For users of the library API: usage and API reference. |
-| `docs/developer_guide/` | For contributors: architecture, internals, testing, building and releasing. |
-| `docs/design/` | Design documents: how and why a part of the system is built. Living documents, updated with the design. |
+| `docs/developer_guide/` | For contributors: architecture overview (linking to `docs/design/`), internals, testing, building and releasing. |
+| `docs/design/` | Design documents and specifications: what a part of the system must do, how and why it is built. Living documents, updated with the design. Drafts from `wip/` move here once agreed. |
 | `docs/adr/` | Architecture Decision Records, `NNNN-short-title.md`, one per significant decision. Never rewritten once accepted: supersede with a new ADR. |
 | `CHANGELOG.md` | Keep a Changelog format; user-visible changes go under `## [Unreleased]`. |
 
@@ -167,6 +169,8 @@ Instructions for AI coding agents (and humans) working in this repository.
   `uv run sphinx-build -b html docs/manual/source build/manual/html` (adapt the guide name).
 - Changes to architecture, module boundaries, persistence or public interfaces need a design
   document update or a new ADR in the same change (skills: `write-design-doc`, `write-adr`).
+- Design documents and ADRs are Markdown in every project (also with Sphinx) and are linked
+  from the developer guide. Never put them in source folders.
 - Every configuration field is documented, in the same change, in the project's annotated
   configuration reference (e.g. a `configuration_*.json5` or the root `config.toml`).
 - Regenerate generated references (CLI help, configuration) with the project's scripts; skill
