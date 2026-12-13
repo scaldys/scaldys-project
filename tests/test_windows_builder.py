@@ -7,9 +7,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from scaldys_project.windows.builder import Compiler, Packager, WindowsBuildEnvironment
-from tests.helpers import make_member
-
-FAKE_UV = "C:\\fake\\uv.exe"
+from tests.helpers import FAKE_UV_EXE, make_member
 
 
 def _install_cmd(run_command: MagicMock) -> list[str]:
@@ -38,12 +36,12 @@ def _mock_env(tmp_path: Path) -> MagicMock:
 def test_build_pyruntime_installs_project_wheel(tmp_path):
     """The install step installs the project's own package and pyyaml from dist/."""
     env = _mock_env(tmp_path)
-    with patch("scaldys_project.windows.builder.shutil.which", return_value=FAKE_UV):
+    with patch("scaldys_project.windows.builder.shutil.which", return_value=FAKE_UV_EXE):
         Packager(env)._build_pyruntime()
 
     cmd = _install_cmd(env.run_command)
     python_exe = tmp_path / "artifacts" / "windows-x86_64" / "pyruntime" / "Scripts" / "python.exe"
-    assert cmd[:3] == [FAKE_UV, "pip", "install"]
+    assert cmd[:3] == [FAKE_UV_EXE, "pip", "install"]
     assert cmd[cmd.index("--python") + 1] == str(python_exe)
     assert cmd[cmd.index("--find-links") + 1] == str(tmp_path / "dist")
     assert cmd[-2:] == ["my-app", "pyyaml"]
@@ -53,7 +51,7 @@ def test_build_pyruntime_installs_project_wheel(tmp_path):
 def test_build_pyruntime_installs_the_bundled_extras(tmp_path):
     env = _mock_env(tmp_path)
     env.requirement = "my-app[report,demos]"
-    with patch("scaldys_project.windows.builder.shutil.which", return_value=FAKE_UV):
+    with patch("scaldys_project.windows.builder.shutil.which", return_value=FAKE_UV_EXE):
         Packager(env)._build_pyruntime()
     assert _install_cmd(env.run_command)[-2:] == ["my-app[report,demos]", "pyyaml"]
 
@@ -90,17 +88,17 @@ def test_build_pyruntime_uses_name_from_pyproject(tmp_path):
 
     with (
         patch.object(env, "run_command", return_value=("", "")) as run_command,
-        patch("scaldys_project.windows.builder.shutil.which", return_value=FAKE_UV),
+        patch("scaldys_project.windows.builder.shutil.which", return_value=FAKE_UV_EXE),
     ):
         Packager(env)._build_pyruntime()
 
     pyruntime_dir = env.project_path / "artifacts" / "windows-x86_64" / "pyruntime"
     commands = [c.args[0] for c in run_command.call_args_list]
     assert commands == [
-        [FAKE_UV, "python", "install", "3.13"],
-        [FAKE_UV, "venv", str(pyruntime_dir), "--python", "3.13"],
+        [FAKE_UV_EXE, "python", "install", "3.13"],
+        [FAKE_UV_EXE, "venv", str(pyruntime_dir), "--python", "3.13"],
         [
-            FAKE_UV,
+            FAKE_UV_EXE,
             "pip",
             "install",
             "--python",

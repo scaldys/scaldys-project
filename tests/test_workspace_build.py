@@ -18,10 +18,7 @@ from scaldys_project.windows.builder import (
     WindowsBuilder,
     _remove_toml_sections,
 )
-from tests.helpers import write_config
-
-FAKE_UV = "C:\\fake\\uv.exe"
-
+from tests.helpers import FAKE_UV_EXE, PACKAGE_DATA_TOML, write_config
 
 # ---------------------------------------------------------------------------
 # Config and environment
@@ -237,7 +234,7 @@ def test_build_wheel_stages_member_pyproject(tmp_workspace):
     compiler.run_cython()
 
     with (
-        patch("scaldys_project.windows.builder.shutil.which", return_value=FAKE_UV),
+        patch("scaldys_project.windows.builder.shutil.which", return_value=FAKE_UV_EXE),
         patch.object(env, "run_command", side_effect=_fake_uv_build(env)) as run_command,
     ):
         wheel = compiler._build_wheel()
@@ -251,13 +248,6 @@ def test_build_wheel_stages_member_pyproject(tmp_workspace):
     assert "workspace = true" not in text
     assert (staged / "LICENSE").read_text() == "MIT\n"
     assert (staged / "licenses" / "THIRD_PARTY.txt").exists()
-
-
-_PACKAGE_DATA = (
-    "\n[tool.setuptools.package-data]\n"
-    '"wsapp" = ["py.typed", "templates/**/*"]\n'
-    '"wsapp.golden" = ["configs/*.json"]\n'
-)
 
 
 def test_staged_package_data_keeps_the_project_entries():
@@ -274,13 +264,13 @@ def test_build_wheel_keeps_the_package_data(tmp_workspace):
     """The staged pyproject keeps the member's package data (templates, data files)."""
     app = tmp_workspace.app
     pyproject = app / "pyproject.toml"
-    pyproject.write_text(pyproject.read_text() + _PACKAGE_DATA)
+    pyproject.write_text(pyproject.read_text() + PACKAGE_DATA_TOML)
     env = WindowsBuildEnvironment(app)
     compiler = Compiler(env)
     compiler.run_cython()
 
     with (
-        patch("scaldys_project.windows.builder.shutil.which", return_value=FAKE_UV),
+        patch("scaldys_project.windows.builder.shutil.which", return_value=FAKE_UV_EXE),
         patch.object(env, "run_command", side_effect=_fake_uv_build(env)),
     ):
         compiler._build_wheel()
@@ -417,7 +407,7 @@ def test_pyruntime_offline_finds_internal_wheels(tmp_workspace):
 
     with (
         patch.object(env, "run_command", return_value=("", "")) as run_command,
-        patch("scaldys_project.windows.builder.shutil.which", return_value=FAKE_UV),
+        patch("scaldys_project.windows.builder.shutil.which", return_value=FAKE_UV_EXE),
     ):
         Packager(env)._build_pyruntime()
 
@@ -490,7 +480,7 @@ def test_real_uv_build_keeps_the_package_data(tmp_workspace):
     """A real 'uv build' from build/compiled ships the member's package data."""
     app = tmp_workspace.app
     pyproject = app / "pyproject.toml"
-    pyproject.write_text(pyproject.read_text() + _PACKAGE_DATA)
+    pyproject.write_text(pyproject.read_text() + PACKAGE_DATA_TOML)
     src = app / "src" / "wsapp"
     for name in ("py.typed", "templates/report/report.typ", "templates/report/i18n/en.toml"):
         (src / name).parent.mkdir(parents=True, exist_ok=True)
@@ -522,7 +512,7 @@ def test_mock_env_without_internal_wheels_unchanged(tmp_path):
     env.artifacts_dir_path = tmp_path / "artifacts"
     env.dist_wheels_dir_path = tmp_path / "dist"
     env.internal_wheels_dir_path = tmp_path / "build" / "internal_wheels"
-    with patch("scaldys_project.windows.builder.shutil.which", return_value=FAKE_UV):
+    with patch("scaldys_project.windows.builder.shutil.which", return_value=FAKE_UV_EXE):
         Packager(env)._build_pyruntime()
     cmd = env.run_command.call_args_list[-1].args[0]
     assert cmd.count("--find-links") == 1

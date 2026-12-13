@@ -1,6 +1,5 @@
 """The Linux commands: build linux, build platforms, build all per host, clean linux, check."""
 
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -8,23 +7,16 @@ from typer.testing import CliRunner
 
 from scaldys_project.cli.cli import app
 from scaldys_project.cli.commands import cmd_build
-from tests.helpers import write_config
+from tests.helpers import make_configured_project
 
 runner = CliRunner()
 
 
-def _project(root: Path, toml: str = "") -> Path:
-    root.mkdir(parents=True, exist_ok=True)
-    (root / "pyproject.toml").write_text(
-        '[project]\nname = "demo-app"\nversion = "1.0.0"\n', encoding="utf-8"
-    )
-    write_config(root, toml)
-    return root
-
-
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    path = _project(tmp_path / "demo-app", '[linux]\narchitectures = ["x86_64", "aarch64"]\n')
+    path = make_configured_project(
+        tmp_path / "demo-app", '[linux]\narchitectures = ["x86_64", "aarch64"]\n'
+    )
     monkeypatch.chdir(path)
     return path
 
@@ -117,7 +109,9 @@ def test_clean_linux_cleans_every_architecture(project):
 
 
 def test_check_includes_linux_when_the_project_packages_for_it(tmp_path, monkeypatch):
-    path = _project(tmp_path / "demo-app", '[linux]\ndeployment_mode = "pyinstaller"\n')
+    path = make_configured_project(
+        tmp_path / "demo-app", '[linux]\ndeployment_mode = "pyinstaller"\n'
+    )
     monkeypatch.chdir(path)
     win = MagicMock()
     win.env.config.windows.deployment_mode = "wheel_only"

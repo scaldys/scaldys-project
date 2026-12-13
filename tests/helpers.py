@@ -1,7 +1,18 @@
 """Helpers shared by the tests."""
 
+import logging
+import os
+import shutil
+import subprocess
 import tomllib
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
+from unittest.mock import MagicMock
+
+import pytest
+
+from scaldys_project.platforms.linux import LinuxBuildEnvironment
 
 #: The deployment_mode a test configuration gets when it sets none.
 DEFAULT_TEST_MODE = "wheel_only"
@@ -34,9 +45,13 @@ def write_config(path: Path, text: str = "", mode: str = DEFAULT_TEST_MODE) -> P
 
 
 def write_file(path: Path, text: str = "") -> Path:
-    """Write *text* to *path*, creating its parent folders, and return *path*."""
+    """
+    Write *text* to *path* with LF line ends, creating its parent folders.
+
+    LF everywhere, so that shell scripts written by a test run with ``sh`` on Windows too.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    path.write_text(text, encoding="utf-8", newline="\n")
     return path
 
 
@@ -77,3 +92,168 @@ def make_member(
     write_file(path / "tests" / "test_dummy.py", "def test_ok():\n    pass\n")
     write_file(path / "scaldys-project.toml", f'[app]\ndeployment_mode = "{mode}"\n')
     return path
+
+
+def make_configured_project(root: Path, toml: str = "") -> Path:
+    """Create a standalone ``demo-app`` project in *root* with a ``scaldys-project.toml``."""
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "pyproject.toml").write_text(
+        '[project]\nname = "demo-app"\nversion = "1.0.0"\n', encoding="utf-8"
+    )
+    write_config(root, toml)
+    return root
+
+
+def answer_lines(*lines: str) -> str:
+    """The input of an interactive command: one answer per line."""
+    return "\n".join(lines) + "\n"
+
+
+# --- mocked builders and commands ----------------------------------------------------
+
+#: A ``uv`` executable that ``shutil.which`` is made to return on Windows.
+FAKE_UV_EXE = "C:\\fake\\uv.exe"
+
+
+def builder_paths(mock_builder: MagicMock) -> list[Path]:
+    """The project paths a mocked builder class was instantiated with, in order."""
+    return [c.args[0] for c in mock_builder.call_args_list]
+
+
+def completed_ok(*args: Any, **kwargs: Any) -> subprocess.CompletedProcess[str]:
+    """A ``subprocess.run`` replacement that succeeds without output."""
+    return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
+
+
+def logged_commands(caplog: pytest.LogCaptureFixture) -> list[str]:
+    """The 'Command:' lines logged, without the markup around them."""
+    return [
+        r.getMessage().strip().removeprefix("[dim]").removesuffix("[/dim]")
+        for r in caplog.records
+        if "Command:" in r.getMessage() and r.levelno == logging.INFO
+    ]
+
+
+# --- builds that need a compiler ------------------------------------------------------
+
+
+def declare_compiled_modules(member: Path, mode: str, modules: str = '"pkg"') -> None:
+    """Make *member* declare compiled_modules (an empty list for none)."""
+    write_file(
+        member / "scaldys-project.toml",
+        f'[app]\ndeployment_mode = "{mode}"\n\n[cython]\ncompiled_modules = [{modules}]\n',
+    )
+
+
+def pre_flight_step(builder: Any) -> Callable[[], object]:
+    """The callable of the builder's 'Pre-flight checks' step."""
+    return dict(builder._distribution_steps())["Pre-flight checks"]
+
+
+def stub_build_work(builder: Any, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    """Replace what a build does after its checks; return the mock that records it."""
+    work = MagicMock()
+    monkeypatch.setattr(builder.env, "check_compliance", lambda **kwargs: None)
+    monkeypatch.setattr(builder, "clean", work.clean)
+    monkeypatch.setattr(builder.compiler, "build", work.build)
+    monkeypatch.setattr(builder.compiler, "run_cython", work.run_cython)
+    return work
+
+
+# --- workspace members with package data ----------------------------------------------
+
+#: A ``[tool.setuptools.package-data]`` table appended to the pyproject.toml of ``wsapp``.
+PACKAGE_DATA_TOML = (
+    "\n[tool.setuptools.package-data]\n"
+    '"wsapp" = ["py.typed", "templates/**/*"]\n'
+    '"wsapp.golden" = ["configs/*.json"]\n'
+)
+
+
+# --- Linux sample applications -------------------------------------------------------
+
+#: The frozen executable :func:`fake_freeze` leaves; ``@V@`` is the version.
+EXE_SCRIPT = '#!/bin/sh\necho "hello from @V@ $*"\n'
+
+
+#: The ``sh`` that runs install.sh and uninstall.sh, or None where there is none.
+SH = shutil.which("sh")
+
+
+def run_sh(
+    *args: str | Path, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
+    """Run *args* with ``sh``, paths as POSIX paths; never raises on failure."""
+    assert SH is not None
+    return subprocess.run(
+        [SH, *(Path(a).as_posix() if isinstance(a, Path) else a for a in args)],
+        capture_output=True,
+        text=True,
+        env={**os.environ, **(env or {})},
+        check=False,
+    )
+
+
+def make_app(root: Path, version: str = "1.2.0", linux: str = "") -> Path:
+    """A standalone application project frozen for Linux in pyinstaller mode."""
+    write_file(
+        root / "pyproject.toml",
+        "[project]\n"
+        'name = "demo-app"\n'
+        f'version = "{version}"\n'
+        'requires-python = ">=3.13"\n'
+        'license-files = ["LICENSE"]\n',
+    )
+    write_file(root / "LICENSE", "MIT\n")
+    write_file(root / ".python-version", "3.13\n")
+    write_file(root / "src" / "demo_app" / "__init__.py")
+    write_file(root / "src" / "demo_app" / "__main__.py", "print('hi')\n")
+    write_file(root / "tests" / "test_x.py", "def test_x():\n    pass\n")
+    write_file(root / "examples" / "sample.txt", "example\n")
+    write_file(
+        root / "scaldys-project.toml",
+        '[app]\ndeployment_mode = "pyinstaller"\nexe_name = "demo"\n'
+        '[docs]\npublic_doc_dirs = ["manual"]\n' + linux,
+    )
+    write_file(root / "build" / "manual" / "html" / "index.html", "<html></html>")
+    write_file(root / "build" / "manual" / "html" / "_sources" / "index.rst.txt", "x")
+    write_file(root / "build" / "manual" / "html" / "objects.inv", "x")
+    write_file(root / "build" / "manual" / "html" / ".doctrees" / "index.doctree", "x")
+    return root
+
+
+def fake_freeze(env: LinuxBuildEnvironment) -> None:
+    """What PyInstaller leaves: bin/<exe> and bin/_internal/ with a dist-info."""
+    bin_dir = env.dist_exe_dir_path / "bin"
+    write_file(bin_dir / env.exe_name, EXE_SCRIPT.replace("@V@", env.version))
+    write_file(bin_dir / "_internal" / "libfoo.cpython-313-x86_64-linux-gnu.so", "elf")
+    write_file(bin_dir / "_internal" / "rich-14.0.0.dist-info" / "licenses" / "LICENSE", "MIT rich")
+    write_file(bin_dir / "_internal" / "rich-14.0.0.dist-info" / "METADATA", "x")
+
+
+#: A fake ``uv`` for Linux: records its calls; 'venv' makes the environment,
+#: 'pip install' the command.
+FAKE_UV_SCRIPT = """#!/bin/sh
+# Records its calls; 'venv' makes the environment, 'pip install' the command.
+echo "$*" >> "$(dirname "$0")/../uv.log"
+case "$1" in
+    venv) for a; do last=$a; done; mkdir -p "$last/bin" ;;
+    pip)
+        bin=$(dirname "$5")
+        printf '#!/bin/sh\necho "pyruntime $*"\n' > "$bin/demo"
+        chmod 755 "$bin/demo" ;;
+esac
+"""
+
+
+def make_pyruntime_app(root: Path, bundle: bool = False) -> Path:
+    """A pyruntime variant of :func:`make_app`, with its wheels in dist/ and build/."""
+    app = make_app(
+        root,
+        linux='[linux]\ndeployment_mode = "pyruntime"\n'
+        + ("bundle_pyruntime = true\n" if bundle else ""),
+    )
+    write_file(app / "dist" / "demo_app-1.2.0-py3-none-any.whl", "wheel")
+    write_file(app / "dist" / "demo_app-1.2.0-cp313-cp313-win_amd64.whl", "windows wheel")
+    write_file(app / "build" / "internal_wheels" / "demo_lib-1.0.0-py3-none-any.whl", "lib")
+    return app

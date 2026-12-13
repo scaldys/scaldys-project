@@ -2,19 +2,14 @@
 
 import logging
 import re
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from typer.testing import CliRunner
 
 from scaldys_project.cli.cli import app
-from tests.helpers import make_member, write_config
+from tests.helpers import builder_paths, make_member, write_config
 
 runner = CliRunner()
-
-
-def _builder_paths(mock_builder: MagicMock) -> list[Path]:
-    return [c.args[0] for c in mock_builder.call_args_list]
 
 
 def test_clean_all_packages(tmp_workspace, monkeypatch):
@@ -23,7 +18,7 @@ def test_clean_all_packages(tmp_workspace, monkeypatch):
     with patch("scaldys_project.cli.commands.cmd_clean.WindowsBuilder") as builder:
         result = runner.invoke(app, ["clean", "all", "--all-packages"])
     assert result.exit_code == 0, result.output
-    assert _builder_paths(builder) == [tmp_workspace.lib, tmp_workspace.app]
+    assert builder_paths(builder) == [tmp_workspace.lib, tmp_workspace.app]
     assert builder.return_value.clean_all.call_count == 2
 
 
@@ -33,7 +28,7 @@ def test_build_all_package_selection_order(tmp_workspace, monkeypatch):
     with patch("scaldys_project.cli.commands.cmd_build.WindowsBuilder") as builder:
         result = runner.invoke(app, ["build", "all", "-p", "wsapp", "-p", "wslib"])
     assert result.exit_code == 0, result.output
-    assert _builder_paths(builder) == [tmp_workspace.lib, tmp_workspace.app]
+    assert builder_paths(builder) == [tmp_workspace.lib, tmp_workspace.app]
     assert builder.return_value.main.call_count == 2
 
 
@@ -44,7 +39,7 @@ def test_build_stops_on_first_failure(tmp_workspace, monkeypatch):
         builder.return_value.build_distribution.side_effect = RuntimeError("boom")
         result = runner.invoke(app, ["build", "windows", "--all-packages"])
     assert result.exit_code != 0
-    assert _builder_paths(builder) == [tmp_workspace.lib]
+    assert builder_paths(builder) == [tmp_workspace.lib]
 
 
 def test_build_at_virtual_root_without_selection_fails(tmp_workspace, monkeypatch):
@@ -62,7 +57,7 @@ def test_build_in_member_uses_that_member(tmp_workspace, monkeypatch):
     with patch("scaldys_project.cli.commands.cmd_build.WindowsBuilder") as builder:
         result = runner.invoke(app, ["build", "docs"])
     assert result.exit_code == 0, result.output
-    assert _builder_paths(builder) == [tmp_workspace.lib]
+    assert builder_paths(builder) == [tmp_workspace.lib]
 
 
 def test_check_all_packages(tmp_workspace, monkeypatch):
@@ -72,7 +67,7 @@ def test_check_all_packages(tmp_workspace, monkeypatch):
         builder.return_value.env.config.windows.deployment_mode = "wheel_only"
         result = runner.invoke(app, ["check", "--all-packages"])
     assert result.exit_code == 0, result.output
-    assert _builder_paths(builder) == [tmp_workspace.lib, tmp_workspace.app]
+    assert builder_paths(builder) == [tmp_workspace.lib, tmp_workspace.app]
 
 
 def test_test_per_member_and_virtual_root(tmp_workspace, monkeypatch):

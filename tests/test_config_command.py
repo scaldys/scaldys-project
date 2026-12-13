@@ -25,16 +25,13 @@ from scaldys_project.common.config import (
 )
 from scaldys_project.common.config_file import ConfigAnswers, render_config
 from scaldys_project.common.workspace import WorkspaceError
-from tests.helpers import write_config
+from tests.helpers import answer_lines, write_config
+
+pytestmark = pytest.mark.usefixtures("info_logs")
 
 runner = CliRunner()
 
 NOT_FOUND = "No scaldys-project.toml found"
-
-
-@pytest.fixture(autouse=True)
-def _logs(caplog):
-    caplog.set_level("INFO")
 
 
 def _out(result, caplog) -> str:
@@ -272,15 +269,11 @@ def test_effective_settings_console_from_app(tmp_workspace):
 # --- config new --------------------------------------------------------------------
 
 
-def _answers(*lines: str) -> str:
-    return "\n".join(lines) + "\n"
-
-
 def test_config_new_writes_what_was_answered(solo, caplog):
     (solo / "src" / "solo" / "core").mkdir(parents=True)
     (solo / "src" / "solo" / "core" / "engine.py").write_text("", encoding="utf-8")
     (solo / "docs" / "manual" / "source").mkdir(parents=True)
-    answers = _answers(
+    answers = answer_lines(
         "frozen",  # not a mode: asked again
         "pyinstaller",
         "solo-cli",  # executable name
@@ -311,7 +304,7 @@ def test_config_new_writes_what_was_answered(solo, caplog):
 
 
 def test_config_new_pyruntime_asks_for_an_offline_installer(solo):
-    answers = _answers("pyruntime", "y", "", "", "", "", "", "", "y")
+    answers = answer_lines("pyruntime", "y", "", "", "", "", "", "", "y")
     result = runner.invoke(app, ["config", "new"], input=answers)
     assert result.exit_code == 0, result.output
     cfg = load_config(solo)
@@ -327,14 +320,14 @@ def test_config_new_keeps_an_existing_file(solo, caplog):
     assert "already exists" in _out(result, caplog)
     assert load_config(solo).app.deployment_mode == "pyinstaller"
 
-    answers = _answers("wheel_only", "", "", "", "", "", "", "y")
+    answers = answer_lines("wheel_only", "", "", "", "", "", "", "y")
     result = runner.invoke(app, ["config", "new", "--force"], input=answers)
     assert result.exit_code == 0, result.output
     assert load_config(solo).app.deployment_mode == "wheel_only"
 
 
 def test_config_new_writes_nothing_when_declined(solo):
-    answers = _answers("wheel_only", "", "", "", "", "", "", "n")
+    answers = answer_lines("wheel_only", "", "", "", "", "", "", "n")
     result = runner.invoke(app, ["config", "new"], input=answers)
     assert result.exit_code == 0
     assert not (solo / "scaldys-project.toml").exists()
@@ -354,7 +347,7 @@ def test_config_new_in_a_member_offers_the_root_mode(tmp_workspace, monkeypatch,
     )
     monkeypatch.chdir(tmp_workspace.lib)
     # Enter accepts the root's mode; no [format] question for a member.
-    answers = _answers("", "n", "", "", "", "", "", "y")
+    answers = answer_lines("", "n", "", "", "", "", "", "y")
     result = runner.invoke(app, ["config", "new"], input=answers)
     assert result.exit_code == 0, result.output
     assert "The workspace root sets pyruntime" in _out(result, caplog)
@@ -366,7 +359,7 @@ def test_config_new_in_a_member_offers_the_root_mode(tmp_workspace, monkeypatch,
 def test_config_new_at_a_virtual_root(tmp_workspace, monkeypatch):
     (tmp_workspace.root / "scaldys-project.toml").unlink()
     monkeypatch.chdir(tmp_workspace.root)
-    answers = _answers("wheel_only", "aarch64", "", "y")
+    answers = answer_lines("wheel_only", "aarch64", "", "y")
     result = runner.invoke(app, ["config", "new"], input=answers)
     assert result.exit_code == 0, result.output
     data = tomllib.loads((tmp_workspace.root / "scaldys-project.toml").read_text(encoding="utf-8"))
@@ -464,7 +457,7 @@ def test_the_real_cli_stops_then_works_once_configured(tmp_path):
     assert NOT_FOUND in result.stdout + result.stderr
 
     result = _cli(
-        project, "config", "new", stdin=_answers("wheel_only", "", "", "", "", "", "", "y")
+        project, "config", "new", stdin=answer_lines("wheel_only", "", "", "", "", "", "", "y")
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert (project / "scaldys-project.toml").is_file()
@@ -500,7 +493,7 @@ def test_init_creates_a_project_with_a_valid_configuration(tmp_path, monkeypatch
     work = tmp_path / "work"
     work.mkdir()
     monkeypatch.chdir(work)
-    answers = _answers(
+    answers = answer_lines(
         "demo-app",  # project name
         "",  # package name
         "",  # slug
@@ -545,7 +538,7 @@ def test_the_guard_leaves_an_inconsistent_workspace_to_the_command(solo, caplog)
 
 
 def test_config_new_asks_again_for_an_unknown_architecture(solo, caplog):
-    answers = _answers("wheel_only", "", "", "", "", "riscv64", "x86_64", "", "y")
+    answers = answer_lines("wheel_only", "", "", "", "", "riscv64", "x86_64", "", "y")
     result = runner.invoke(app, ["config", "new"], input=answers)
     assert result.exit_code == 0, _out(result, caplog)
     assert "Choose among" in _out(result, caplog)
@@ -556,7 +549,7 @@ def test_a_malformed_root_file_offers_no_mode(tmp_workspace, monkeypatch, caplog
     (tmp_workspace.lib / "scaldys-project.toml").unlink()
     (tmp_workspace.root / "scaldys-project.toml").write_text("[app\n", encoding="utf-8")
     monkeypatch.chdir(tmp_workspace.lib)
-    answers = _answers("pyinstaller", "", "", "", "", "", "", "y")
+    answers = answer_lines("pyinstaller", "", "", "", "", "", "", "y")
     result = runner.invoke(app, ["config", "new"], input=answers)
     assert "The workspace root sets" not in _out(result, caplog)
     data = tomllib.loads((tmp_workspace.lib / "scaldys-project.toml").read_text(encoding="utf-8"))

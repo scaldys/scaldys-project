@@ -1,7 +1,5 @@
 """The Linux packager: scripts, the archive's layout, install.sh and uninstall.sh."""
 
-import os
-import shutil
 import subprocess
 import sys
 import tarfile
@@ -16,51 +14,15 @@ from scaldys_project.platforms.linux import (
     normalize_arch,
     render,
 )
-
-EXE_SCRIPT = '#!/bin/sh\necho "hello from @V@ $*"\n'
-
-
-def _write(path: Path, text: str = "") -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8", newline="\n")
-    return path
-
-
-def make_app(root: Path, version: str = "1.2.0", linux: str = "") -> Path:
-    """A standalone application project frozen for Linux in pyinstaller mode."""
-    _write(
-        root / "pyproject.toml",
-        "[project]\n"
-        'name = "demo-app"\n'
-        f'version = "{version}"\n'
-        'requires-python = ">=3.13"\n'
-        'license-files = ["LICENSE"]\n',
-    )
-    _write(root / "LICENSE", "MIT\n")
-    _write(root / ".python-version", "3.13\n")
-    _write(root / "src" / "demo_app" / "__init__.py")
-    _write(root / "src" / "demo_app" / "__main__.py", "print('hi')\n")
-    _write(root / "tests" / "test_x.py", "def test_x():\n    pass\n")
-    _write(root / "examples" / "sample.txt", "example\n")
-    _write(
-        root / "scaldys-project.toml",
-        '[app]\ndeployment_mode = "pyinstaller"\nexe_name = "demo"\n'
-        '[docs]\npublic_doc_dirs = ["manual"]\n' + linux,
-    )
-    _write(root / "build" / "manual" / "html" / "index.html", "<html></html>")
-    _write(root / "build" / "manual" / "html" / "_sources" / "index.rst.txt", "x")
-    _write(root / "build" / "manual" / "html" / "objects.inv", "x")
-    _write(root / "build" / "manual" / "html" / ".doctrees" / "index.doctree", "x")
-    return root
-
-
-def fake_freeze(env: LinuxBuildEnvironment) -> None:
-    """What PyInstaller leaves: bin/<exe> and bin/_internal/ with a dist-info."""
-    bin_dir = env.dist_exe_dir_path / "bin"
-    _write(bin_dir / env.exe_name, EXE_SCRIPT.replace("@V@", env.version))
-    _write(bin_dir / "_internal" / "libfoo.cpython-313-x86_64-linux-gnu.so", "elf")
-    _write(bin_dir / "_internal" / "rich-14.0.0.dist-info" / "licenses" / "LICENSE", "MIT rich")
-    _write(bin_dir / "_internal" / "rich-14.0.0.dist-info" / "METADATA", "x")
+from tests.helpers import (
+    FAKE_UV_SCRIPT,
+    SH,
+    fake_freeze,
+    make_app,
+    make_pyruntime_app,
+    run_sh,
+    write_file,
+)
 
 
 @pytest.fixture
@@ -110,7 +72,7 @@ def test_the_templates_are_rendered_into_the_archive(app):
 
 def test_a_project_script_replaces_the_template(tmp_path):
     app = make_app(tmp_path / "demo-app")
-    _write(app / "packaging" / "linux" / "install.sh", "#!/bin/sh\necho own @NAME@ @VERSION@\n")
+    write_file(app / "packaging" / "linux" / "install.sh", "#!/bin/sh\necho own @NAME@ @VERSION@\n")
     env = LinuxBuildEnvironment(app, arch="x86_64")
     fake_freeze(env)
     root = LinuxPackager(env).stage()
@@ -164,7 +126,7 @@ def test_wheel_only_distributes_the_docs_only(tmp_path):
 
 def test_compliance_rejects_an_unknown_script_and_architecture(tmp_path):
     app = make_app(tmp_path / "demo-app", linux='[linux]\narchitectures = ["x86_64"]\n')
-    _write(app / "packaging" / "linux" / "postinst.sh", "")
+    write_file(app / "packaging" / "linux" / "postinst.sh", "")
     env = LinuxBuildEnvironment(app, arch="aarch64")
     with pytest.raises(SystemExit):
         env.check_compliance(require_exe=True)
@@ -182,10 +144,10 @@ def test_a_native_build_needs_a_linux_host(app):
 def test_clean_linux_keeps_other_platforms(app):
     builder = LinuxBuilder(app, arch="x86_64")
     fake_freeze(builder.env)
-    _write(app / "dist" / "demo_app-1.2.0-cp313-cp313-win_amd64.whl")
-    _write(app / "dist" / "demo_app-1.2.0-cp313-cp313-manylinux_2_28_x86_64.whl")
-    _write(app / "artifacts" / "portable" / "bin" / "demo.exe")
-    _write(app / "artifacts" / "linux-aarch64" / "x")
+    write_file(app / "dist" / "demo_app-1.2.0-cp313-cp313-win_amd64.whl")
+    write_file(app / "dist" / "demo_app-1.2.0-cp313-cp313-manylinux_2_28_x86_64.whl")
+    write_file(app / "artifacts" / "portable" / "bin" / "demo.exe")
+    write_file(app / "artifacts" / "linux-aarch64" / "x")
     builder.clean_linux()
     assert not builder.env.linux_artifacts_dir_path.exists()
     assert (app / "dist" / "demo_app-1.2.0-cp313-cp313-win_amd64.whl").exists()
@@ -195,19 +157,6 @@ def test_clean_linux_keeps_other_platforms(app):
 
 
 # --- install.sh and uninstall.sh, run with sh ------------------------------------
-
-SH = shutil.which("sh")
-
-
-def _sh(*args: str | Path, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-    assert SH is not None
-    return subprocess.run(
-        [SH, *(Path(a).as_posix() if isinstance(a, Path) else a for a in args)],
-        capture_output=True,
-        text=True,
-        env={**os.environ, **(env or {})},
-        check=False,
-    )
 
 
 def _unpacked(tmp_path: Path, version: str) -> Path:
@@ -230,20 +179,20 @@ def test_install_run_and_uninstall_two_versions(tmp_path):
     root = prefix / "share" / "demo-app"
 
     for version in ("1.2.0", "1.10.0"):
-        result = _sh(_unpacked(tmp_path, version) / "install.sh", "--prefix", prefix, "--force")
+        result = run_sh(_unpacked(tmp_path, version) / "install.sh", "--prefix", prefix, "--force")
         assert result.returncode == 0, result.stderr
         assert (root / version / "bin" / "demo").exists()
         assert (root / version / "uninstall.sh").exists()
         assert not (root / version / "install.sh").exists()
-        assert _sh(launcher, "x").stdout.strip() == f"hello from {version} x"
+        assert run_sh(launcher, "x").stdout.strip() == f"hello from {version} x"
 
     # Removing the version the command runs: it falls back to the newest left.
-    result = _sh(root / "1.10.0" / "uninstall.sh")
+    result = run_sh(root / "1.10.0" / "uninstall.sh")
     assert result.returncode == 0, result.stderr
     assert not (root / "1.10.0").exists()
-    assert _sh(launcher).stdout.strip() == "hello from 1.2.0"
+    assert run_sh(launcher).stdout.strip() == "hello from 1.2.0"
 
-    result = _sh(root / "1.2.0" / "uninstall.sh")
+    result = run_sh(root / "1.2.0" / "uninstall.sh")
     assert result.returncode == 0, result.stderr
     assert not launcher.exists()
     assert not root.exists()
@@ -252,8 +201,8 @@ def test_install_run_and_uninstall_two_versions(tmp_path):
 @pytest.mark.skipif(SH is None, reason="needs sh")
 def test_install_does_not_replace_a_foreign_command(tmp_path):
     prefix = tmp_path / "prefix"
-    _write(prefix / "bin" / "demo", "#!/bin/sh\necho mine\n")
-    result = _sh(_unpacked(tmp_path, "1.2.0") / "install.sh", "--prefix", prefix, "--force")
+    write_file(prefix / "bin" / "demo", "#!/bin/sh\necho mine\n")
+    result = run_sh(_unpacked(tmp_path, "1.2.0") / "install.sh", "--prefix", prefix, "--force")
     assert result.returncode == 1
     assert "not written by demo-app" in result.stderr
     assert (prefix / "bin" / "demo").read_text() == "#!/bin/sh\necho mine\n"
@@ -263,8 +212,8 @@ def test_install_does_not_replace_a_foreign_command(tmp_path):
 def test_install_checks_the_architecture(tmp_path):
     unpacked = _unpacked(tmp_path, "1.2.0")
     text = (unpacked / "install.sh").read_text().replace("ARCH='x86_64'", "ARCH='riscv64'")
-    _write(unpacked / "install.sh", text)
-    result = _sh(unpacked / "install.sh", "--prefix", tmp_path / "prefix")
+    write_file(unpacked / "install.sh", text)
+    result = run_sh(unpacked / "install.sh", "--prefix", tmp_path / "prefix")
     assert result.returncode == 1
     assert "this archive is for riscv64" in result.stderr
 
@@ -272,10 +221,10 @@ def test_install_checks_the_architecture(tmp_path):
 @pytest.mark.skipif(SH is None, reason="needs sh")
 def test_install_help_and_unknown_option(tmp_path):
     unpacked = _unpacked(tmp_path, "1.2.0")
-    result = _sh(unpacked / "install.sh", "--help")
+    result = run_sh(unpacked / "install.sh", "--help")
     assert result.returncode == 0
     assert "--prefix DIR" in result.stdout
-    result = _sh(unpacked / "install.sh", "--bogus")
+    result = run_sh(unpacked / "install.sh", "--bogus")
     assert result.returncode == 2
 
 
@@ -286,7 +235,9 @@ def test_install_help_and_unknown_option(tmp_path):
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="a native Linux build")
 def test_build_install_and_run_a_frozen_sample(tmp_path):
     app = make_app(tmp_path / "demo-app")
-    _write(app / "src" / "demo_app" / "__main__.py", "import sys\nprint('frozen', *sys.argv[1:])\n")
+    write_file(
+        app / "src" / "demo_app" / "__main__.py", "import sys\nprint('frozen', *sys.argv[1:])\n"
+    )
     builder = LinuxBuilder(app)
     builder.build_distribution()
 
@@ -294,7 +245,7 @@ def test_build_install_and_run_a_frozen_sample(tmp_path):
     with tarfile.open(builder.env.archive_file_path) as tar:
         tar.extractall(out, filter="tar")
     prefix = tmp_path / "prefix"
-    result = _sh(out / "demo-app-1.2.0" / "install.sh", "--prefix", prefix)
+    result = run_sh(out / "demo-app-1.2.0" / "install.sh", "--prefix", prefix)
     assert result.returncode == 0, result.stderr
     run = subprocess.run(
         [str(prefix / "bin" / "demo"), "ok"], capture_output=True, text=True, check=True
@@ -303,30 +254,6 @@ def test_build_install_and_run_a_frozen_sample(tmp_path):
 
 
 # --- pyruntime -------------------------------------------------------------------
-
-FAKE_UV = """#!/bin/sh
-# Records its calls; 'venv' makes the environment, 'pip install' the command.
-echo "$*" >> "$(dirname "$0")/../uv.log"
-case "$1" in
-    venv) for a; do last=$a; done; mkdir -p "$last/bin" ;;
-    pip)
-        bin=$(dirname "$5")
-        printf '#!/bin/sh\necho "pyruntime $*"\n' > "$bin/demo"
-        chmod 755 "$bin/demo" ;;
-esac
-"""
-
-
-def make_pyruntime_app(root: Path, bundle: bool = False) -> Path:
-    app = make_app(
-        root,
-        linux='[linux]\ndeployment_mode = "pyruntime"\n'
-        + ("bundle_pyruntime = true\n" if bundle else ""),
-    )
-    _write(app / "dist" / "demo_app-1.2.0-py3-none-any.whl", "wheel")
-    _write(app / "dist" / "demo_app-1.2.0-cp313-cp313-win_amd64.whl", "windows wheel")
-    _write(app / "build" / "internal_wheels" / "demo_lib-1.0.0-py3-none-any.whl", "lib")
-    return app
 
 
 def test_pyruntime_stages_the_wheels_and_the_setup_script(tmp_path):
@@ -372,7 +299,7 @@ def test_bundle_pyruntime_downloads_the_dependencies(tmp_path, monkeypatch):
     calls: list[list[str]] = []
     monkeypatch.setattr(env, "run_command", lambda cmd, *a, **k: calls.append(cmd) or ("", ""))
     # A real file: on Linux, stage() also copies uv into the archive.
-    uv = str(_write(tmp_path / "fake-bin" / "uv", "#!/bin/sh\n"))
+    uv = str(write_file(tmp_path / "fake-bin" / "uv", "#!/bin/sh\n"))
     monkeypatch.setattr("scaldys_project.platforms.linux.shutil.which", lambda name: uv)
     root = LinuxPackager(env).stage()
     assert "OFFLINE='1'" in (root / "bin" / "setup_pyruntime.sh").read_text()
@@ -389,13 +316,13 @@ def test_install_creates_the_pyruntime(tmp_path, monkeypatch, bundle):
     monkeypatch.setattr(LinuxPackager, "_download_dependencies", lambda self, wheels: None)
     packager = LinuxPackager(env)
     root = packager.stage()
-    _write(root / "bin" / "uv", FAKE_UV)
+    write_file(root / "bin" / "uv", FAKE_UV_SCRIPT)
     out = tmp_path / "unpacked"
     with tarfile.open(packager.archive(root)) as tar:
         tar.extractall(out, filter="tar")
 
     prefix = tmp_path / "prefix"
-    result = _sh(out / "demo-app-1.2.0" / "install.sh", "--prefix", prefix, "--force")
+    result = run_sh(out / "demo-app-1.2.0" / "install.sh", "--prefix", prefix, "--force")
     assert result.returncode == 0, result.stderr
     dest = prefix / "share" / "demo-app" / "1.2.0"
     log = (dest / "uv.log").read_text()
@@ -403,7 +330,7 @@ def test_install_creates_the_pyruntime(tmp_path, monkeypatch, bundle):
     assert ("--offline --no-index" in log) is bundle
     # The path as the shell spells it (Git Bash on Windows writes /tmp/...).
     assert "/prefix/share/demo-app/1.2.0/wheels demo-app==1.2.0" in log
-    assert _sh(prefix / "bin" / "demo", "x").stdout.strip() == "pyruntime x"
+    assert run_sh(prefix / "bin" / "demo", "x").stdout.strip() == "pyruntime x"
 
 
 # --- auditwheel ------------------------------------------------------------------
@@ -413,14 +340,14 @@ def test_a_pure_wheel_is_not_repaired(app, monkeypatch):
     env = LinuxBuildEnvironment(app, arch="x86_64")
     monkeypatch.setattr("scaldys_project.platforms.linux.sys.platform", "linux")
     monkeypatch.setattr(env, "run_command", lambda *a, **k: pytest.fail("ran auditwheel"))
-    wheel = _write(app / "dist" / "demo_app-1.2.0-py3-none-any.whl", "w")
+    wheel = write_file(app / "dist" / "demo_app-1.2.0-py3-none-any.whl", "w")
     assert env.repair_wheel(wheel) == wheel
 
 
 def test_a_compiled_wheel_is_repaired_for_manylinux(tmp_path, monkeypatch):
     app = make_app(tmp_path / "demo-app", linux='[linux]\nmanylinux = "2_34"\n')
     env = LinuxBuildEnvironment(app, arch="aarch64")
-    wheel = _write(app / "dist" / "demo_app-1.2.0-cp313-cp313-linux_aarch64.whl", "w")
+    wheel = write_file(app / "dist" / "demo_app-1.2.0-cp313-cp313-linux_aarch64.whl", "w")
     monkeypatch.setattr("scaldys_project.platforms.linux.sys.platform", "linux")
     monkeypatch.setattr(
         "scaldys_project.platforms.linux.shutil.which",
@@ -431,7 +358,7 @@ def test_a_compiled_wheel_is_repaired_for_manylinux(tmp_path, monkeypatch):
     def run(cmd, *args, **kwargs):
         calls.append(cmd)
         out = Path(cmd[cmd.index("--wheel-dir") + 1])
-        _write(out / "demo_app-1.2.0-cp313-cp313-manylinux_2_34_aarch64.whl", "repaired")
+        write_file(out / "demo_app-1.2.0-cp313-cp313-manylinux_2_34_aarch64.whl", "repaired")
         return "", ""
 
     monkeypatch.setattr(env, "run_command", run)
@@ -444,7 +371,7 @@ def test_a_compiled_wheel_is_repaired_for_manylinux(tmp_path, monkeypatch):
 
 def test_auditwheel_runs_through_uv_when_not_installed(app, monkeypatch):
     env = LinuxBuildEnvironment(app, arch="x86_64")
-    wheel = _write(app / "dist" / "demo_app-1.2.0-cp313-cp313-linux_x86_64.whl", "w")
+    wheel = write_file(app / "dist" / "demo_app-1.2.0-cp313-cp313-linux_x86_64.whl", "w")
     monkeypatch.setattr("scaldys_project.platforms.linux.sys.platform", "linux")
     monkeypatch.setattr(
         "scaldys_project.platforms.linux.shutil.which",
@@ -460,7 +387,7 @@ def test_auditwheel_runs_through_uv_when_not_installed(app, monkeypatch):
 def test_no_auditwheel_off_linux(app, monkeypatch):
     env = LinuxBuildEnvironment(app, arch="x86_64")
     monkeypatch.setattr("scaldys_project.platforms.linux.sys.platform", "win32")
-    wheel = _write(app / "dist" / "demo_app-1.2.0-cp313-cp313-linux_x86_64.whl", "w")
+    wheel = write_file(app / "dist" / "demo_app-1.2.0-cp313-cp313-linux_x86_64.whl", "w")
     assert env.repair_wheel(wheel) == wheel
 
 
@@ -481,10 +408,12 @@ def test_a_compiled_sample_gives_a_manylinux_wheel(tmp_path):
         tmp_path / "demo-app",
         linux='[linux]\ndeployment_mode = "wheel_only"\n',
     )
-    _write(app / "src" / "demo_app" / "fast.py", "def twice(x):\n    return 2 * x\n")
+    write_file(app / "src" / "demo_app" / "fast.py", "def twice(x):\n    return 2 * x\n")
     text = (app / "scaldys-project.toml").read_text()
-    _write(app / "scaldys-project.toml", '[cython]\ncompiled_modules = ["demo_app.fast"]\n' + text)
-    _write(
+    write_file(
+        app / "scaldys-project.toml", '[cython]\ncompiled_modules = ["demo_app.fast"]\n' + text
+    )
+    write_file(
         app / "pyproject.toml",
         (app / "pyproject.toml").read_text()
         + '\n[build-system]\nrequires = ["setuptools"]\nbuild-backend = "setuptools.build_meta"\n',

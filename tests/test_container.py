@@ -11,17 +11,11 @@ import pytest
 from scaldys_project.platforms import container
 from scaldys_project.platforms.container import ContainerError, docker_command, image
 from scaldys_project.platforms.linux import normalize_arch
-from tests.helpers import make_member
-
-
-def _write(path: Path, text: str = "") -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8", newline="\n")
-    return path
+from tests.helpers import make_member, write_file
 
 
 def _standalone(root: Path) -> Path:
-    _write(root / "pyproject.toml", '[project]\nname = "demo-app"\nversion = "1.0.0"\n')
+    write_file(root / "pyproject.toml", '[project]\nname = "demo-app"\nversion = "1.0.0"\n')
     return root
 
 
@@ -47,7 +41,7 @@ def test_the_command_of_a_standalone_project(tmp_path):
 
 def test_the_command_of_a_workspace_member_under_qemu(tmp_path):
     root = tmp_path / "ws"
-    _write(
+    write_file(
         root / "pyproject.toml",
         '[project]\nname = "ws"\nversion = "1.0.0"\n'
         '[tool.uv.workspace]\nmembers = ["packages/*"]\n',
@@ -132,7 +126,7 @@ def test_a_frozen_sample_built_in_a_container(tmp_path):
     )
 
     app = tmp_path / "demo-app"
-    _write(
+    write_file(
         app / "pyproject.toml",
         "[project]\n"
         'name = "demo-app"\n'
@@ -147,11 +141,13 @@ def test_a_frozen_sample_built_in_a_container(tmp_path):
         'requires = ["setuptools"]\n'
         'build-backend = "setuptools.build_meta"\n',
     )
-    _write(app / ".python-version", "3.13\n")
-    _write(app / "src" / "demo_app" / "__init__.py")
-    _write(app / "src" / "demo_app" / "__main__.py", "import sys\nprint('frozen', *sys.argv[1:])\n")
-    _write(app / "tests" / "test_x.py", "def test_x():\n    pass\n")
-    _write(
+    write_file(app / ".python-version", "3.13\n")
+    write_file(app / "src" / "demo_app" / "__init__.py")
+    write_file(
+        app / "src" / "demo_app" / "__main__.py", "import sys\nprint('frozen', *sys.argv[1:])\n"
+    )
+    write_file(app / "tests" / "test_x.py", "def test_x():\n    pass\n")
+    write_file(
         app / "scaldys-project.toml", '[app]\ndeployment_mode = "pyinstaller"\nexe_name = "demo"\n'
     )
 

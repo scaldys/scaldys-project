@@ -1,5 +1,6 @@
 """Shared fixtures for the scaldys-project test suite."""
 
+import logging
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -61,3 +62,9 @@ def tmp_workspace(tmp_path: Path) -> SimpleNamespace:
         main=True,
     )
     return SimpleNamespace(root=root.resolve(), lib=lib.resolve(), app=app.resolve())
+
+
+@pytest.fixture
+def info_logs(caplog: pytest.LogCaptureFixture) -> None:
+    """Capture log records from INFO up, for tests that check what a command logs."""
+    caplog.set_level(logging.INFO)
