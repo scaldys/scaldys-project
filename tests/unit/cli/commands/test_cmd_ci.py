@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from scaldys_project.cli.commands import cmd_ci, cmd_format
+from scaldys_project.cli.commands import cmd_ci
 from tests.helpers import completed_ok, logged_commands, write_config, write_file
 
 pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("info_logs")]
@@ -16,11 +16,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("info_logs")]
     [
         (cmd_ci.ci_lint, "uv run ruff check ."),
         (cmd_ci.ci_format, "uv run ruff format --diff ."),
-        (cmd_format.format_python, "uv run ruff format ."),
     ],
-    ids=["ci lint", "ci format", "format python"],
+    ids=["ci lint", "ci format"],
 )
-def test_ci_and_format_show_their_commands(tmp_path, monkeypatch, caplog, command, shown):
+def test_ci_steps_show_their_commands(tmp_path, monkeypatch, caplog, command, shown):
     write_file(tmp_path / "pyproject.toml", '[project]\nname = "solo"\nversion = "1"\n')
     write_config(tmp_path)
     monkeypatch.chdir(tmp_path)

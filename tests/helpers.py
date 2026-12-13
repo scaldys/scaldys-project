@@ -130,18 +130,34 @@ def make_template(root: Path, config: str | None = None) -> Path:
     return root
 
 
-def init_answers(mode: str, *, git: bool = False, sync: bool = False, proceed: bool = True) -> str:
-    """The answers ``init`` reads for a project ``demo-app`` in *mode*, then *proceed*."""
+def init_answers(
+    mode: str,
+    *,
+    git: bool = False,
+    sync: bool = False,
+    proceed: bool = True,
+    name: str = "demo-app",
+    author: str = "",
+    description: str = "",
+    version: str = "",
+    github: str = "",
+) -> str:
+    """
+    The answers ``init`` reads for a project *name* in *mode*, then *proceed*.
+
+    An empty answer takes the default of its prompt (package name and slug derived from
+    *name*, target directory ``./<slug>``).
+    """
     return answer_lines(
-        "demo-app",  # project name
+        name,
         "",  # package name
         "",  # slug
         "",  # organisation
-        "",  # author
+        author,
         "",  # email
-        "",  # description
-        "",  # version
-        "",  # GitHub
+        description,
+        version,
+        github,
         mode,
         "",  # target directory
         "y" if git else "n",
