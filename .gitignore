@@ -49,7 +49,7 @@ desktop.ini
 docs/manual/build/
 
 # AI assistants
-.claude
+.claude/settings.local.json
 .junie
 
 # uv
