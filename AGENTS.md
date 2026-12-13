@@ -206,11 +206,10 @@ Packages under `src/scaldys_project/`, from the outside in:
 - `common/` — configuration, workspace, docs, compilation and type-check steps; imports no other
   package of the project.
 
-Details: `docs/manual/source/developers/architecture.rst`.
+Overview: `docs/developer_guide/source/developers/architecture.rst`; design:
+`docs/design/architecture.md` (index: `docs/design/README.md`).
 
 ### Exceptions to the shared guidance
 
-- Documentation is one Sphinx manual in `docs/manual/` (`source/users/` and
-  `source/developers/`) instead of separate guides; design notes go in
-  `source/developers/`, not in `docs/design/` or `docs/adr/`.
-- The changelog is `CHANGELOG` and `docs/manual/source/changelog.rst`, not `CHANGELOG.md`.
+- The changelog is `CHANGELOG` (included by `changelog.rst` of both guides), not
+  `CHANGELOG.md`.

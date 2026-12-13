@@ -6,7 +6,7 @@
 # or in each of [windows] and [linux]; every other setting has a default.
 # This file lists every available option,
 # documented, so that the complete configuration surface is visible without
-# consulting the manual; the manual's "Full Reference" page includes this file.
+# consulting the user guide; its "Full Reference" page includes this file.
 #
 # Options that are not applicable to *this* project (scaldys-project itself)
 # are shown but commented out, with a note explaining why they are inactive.
@@ -14,7 +14,7 @@
 # workspace root gives defaults that each member's file overrides, section by
 # section, key by key ([format] is read from the root file only).
 #
-# Reference: docs/manual/source/users/topics/configuration.rst
+# Reference: docs/user_guide/source/topics/configuration.rst
 # ──────────────────────────────────────────────────────────────────────────
 
 
@@ -83,8 +83,9 @@ source_root = "src"
 #
 # A "documentation unit" is a subdirectory of docs/ that contains its own
 # Sphinx source tree (i.e. a source/conf.py file), for example:
-#   docs/manual/
+#   docs/user_guide/
 #   docs/developer_guide/
+# (docs/design/ holds Markdown design documents, not a Sphinx tree: it is not a unit).
 #
 # If the [docs] section is omitted entirely, all defaults below apply.
 
@@ -113,10 +114,11 @@ source_root = "src"
 #
 # Default: [] — no documentation is distributed with the application.
 #
-# Not applicable to scaldys-project: this project is distributed via PyPI,
-# not as an end-user application, so no docs are ever bundled into
-# its artefacts.
-public_doc_dirs = []
+# scaldys-project is distributed via PyPI (wheel_only), so there is no
+# installer or archive to bundle the docs into: `build all` copies the user
+# guide to artifacts/documentation/user_guide/, a standalone copy, as in the
+# other Scaldys projects.  The developer guide is published only.
+public_doc_dirs = ["user_guide"]
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -413,8 +415,9 @@ deployment_mode = "wheel_only"
 #
 # Default: unconfigured (auto-discovery)
 #
-# scaldys-project formats only README.md to avoid touching notes or draft files.
-markdown_targets = ["README.md"]
+# scaldys-project formats README.md and the design documents, not notes or
+# draft files.  .github/workflows/ci.yml checks the same targets.
+markdown_targets = ["README.md", "docs/design"]
 
 
 # ══════════════════════════════════════════════════════════════════════════════

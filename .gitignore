@@ -45,8 +45,8 @@ htmlcov/
 Thumbs.db
 desktop.ini
 
-# Sphinx
-docs/manual/build/
+# Sphinx (make html in a guide)
+docs/*/build/
 
 # AI assistants
 .claude/settings.local.json

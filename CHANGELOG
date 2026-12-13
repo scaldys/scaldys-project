@@ -8,6 +8,26 @@
     Docs       for any documentation changes
 
 
+[Unreleased]
+------------
+
+**Changed**:
+    - The link in the message of a missing or invalid ``scaldys-project.toml``
+      (and in a new file's header) points to the configuration page of the
+      User Guide, ``https://scaldys.github.io/scaldys-project/topics/configuration.html``.
+
+**Docs**:
+    - The manual is split, as in the other Scaldys projects, into the User
+      Guide (``docs/user_guide/``, published at the site root and copied to
+      ``artifacts/documentation/`` by ``build all``), the Developer Guide
+      (``docs/developer_guide/``, published under ``/developer_guide/``) and
+      design documents in Markdown (``docs/design/``: the build pipeline, uv
+      workspaces, ``init``, Markdown formatting), linked from the Developer
+      Guide's architecture page. The *Markdown Formatting* page moves to the
+      User Guide's topics. Pages of the old site moved: ``/users/…`` is now at
+      the root, ``/developers/…`` under ``/developer_guide/developers/``.
+
+
 [0.52.0] - 2026-12-11
 ---------------------
 

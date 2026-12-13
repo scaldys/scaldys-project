@@ -76,7 +76,7 @@ package lives relative to the project root::
     source_root = "src"
     compiled_modules = ["mypackage.fast_module"]
 
-See :ref:`configuration` for the full ``scaldys-project.toml`` reference.
+See `Configuration <https://scaldys.github.io/scaldys-project/topics/configuration.html>`_ in the User Guide for the full ``scaldys-project.toml`` reference.
 
 
 Adding a New Build Step to ``WindowsBuilder.main()``

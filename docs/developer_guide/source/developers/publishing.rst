@@ -19,8 +19,8 @@ Overview
 Releases are triggered by pushing a version tag (e.g. ``v1.0.0``) to GitHub.
 The ``release.yml`` workflow then builds the distributions with ``uv build``
 and publishes them to PyPI via ``uv publish --trusted-publishing always``.
-In parallel, the ``docs.yml`` workflow builds the Sphinx manual and deploys
-the updated documentation site to GitHub Pages (``https://scaldys.github.io/scaldys-project/``).
+In parallel, the ``docs.yml`` workflow builds the User Guide and the Developer
+Guide and deploys the updated documentation site to GitHub Pages (``https://scaldys.github.io/scaldys-project/``).
 
 CI (``ci.yml``) runs on every push and pull request: it lints, type-checks,
 tests across Ubuntu / macOS / Windows, and verifies the build.  A release
@@ -231,11 +231,18 @@ manual run) is on ``main`` and fails otherwise, deploying nothing::
           - name: Install documentation dependencies
             run: uv sync --only-group dev
           - name: Build Sphinx HTML documentation
-            run: uv run sphinx-build -b html docs/manual/source build/manual/html
+            run: |
+              uv run sphinx-build -W --keep-going -b html docs/user_guide/source build/user_guide/html
+              uv run sphinx-build -W --keep-going -b html docs/developer_guide/source build/developer_guide/html
+          - name: Assemble the site
+            run: |
+              mkdir -p build/site
+              cp -r build/user_guide/html/. build/site/
+              cp -r build/developer_guide/html build/site/developer_guide
           - uses: actions/configure-pages@v5
           - uses: actions/upload-pages-artifact@v3
             with:
-              path: build/manual/html
+              path: build/site
           - name: Deploy to GitHub Pages
             id: deployment
             uses: actions/deploy-pages@v4
@@ -281,8 +288,9 @@ GitHub Actions will:
 
 1. Check out the repository at the tagged commit.
 2. Build and publish package distributions to PyPI via ``release.yml``.
-3. Compile the Sphinx manual and deploy the updated static site to GitHub Pages
-   (``https://scaldys.github.io/scaldys-project/``) via ``docs.yml``.
+3. Build the User Guide and the Developer Guide and deploy them to GitHub Pages
+   (``https://scaldys.github.io/scaldys-project/``, the Developer Guide under
+   ``/developer_guide/``) via ``docs.yml``.
 
 The package will appear on ``https://pypi.org/project/scaldys-project/``
 and the updated documentation will be live on GitHub Pages within a minute or two.

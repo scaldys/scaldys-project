@@ -10,6 +10,9 @@ project = "scaldys-project"
 copyright = "2024-2026, Scaldys"
 author = "Scaldys"
 
+# Each guide is a Sphinx project of its own (docs/user_guide, docs/developer_guide).
+html_title = "scaldys-project Developer Guide"
+
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
 

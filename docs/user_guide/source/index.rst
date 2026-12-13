@@ -1,12 +1,12 @@
-.. scaldys-project documentation master file
+.. scaldys-project user guide master file
 
-Welcome to scaldys-project's documentation!
-============================================
+Welcome to scaldys-project's User Guide!
+=========================================
 
-``scaldys-project`` automates the complete Windows distribution pipeline for
-Python projects — from Sphinx documentation through Cython compilation,
-PyInstaller bundling, and Inno Setup installer creation — all driven by a
-single command.
+``scaldys-project`` automates the complete distribution pipeline of Python
+projects on Windows and Linux — from Sphinx documentation through Cython
+compilation to PyInstaller bundling, Inno Setup installers and Linux archives —
+all driven by a single command.
 
 If you are starting a new project, `scaldys-template
 <https://github.com/scaldys/scaldys-template>`_ gives you a ready-to-use
@@ -17,6 +17,10 @@ scripts, Sphinx documentation, CI/CD workflows, and a working
 Start with the :ref:`overview` for a high-level picture, or jump straight to
 :ref:`installation` and :ref:`quickstart` to get up and running.
 
+This guide is for users of ``scaldys-project``.  To work on ``scaldys-project``
+itself, see the `Developer Guide
+<https://scaldys.github.io/scaldys-project/developer_guide/>`_.
+
 Documentation Contents
 ----------------------
 
@@ -24,22 +28,11 @@ Documentation Contents
    :maxdepth: 2
    :caption: Users
 
-   users/overview
-   users/installation
-   users/quickstart
-   users/cli_usage
-   users/topics/index
-
-.. toctree::
-   :maxdepth: 2
-   :caption: Developers
-
-   developers/architecture
-   developers/init_command
-   developers/extension_points
-   developers/contributing
-   developers/publishing
-   developers/markdown_formatting
+   overview
+   installation
+   quickstart
+   cli_usage
+   topics/index
 
 .. toctree::
    :maxdepth: 1
@@ -55,5 +48,4 @@ Indices and tables
 ==================
 
 * :ref:`genindex`
-* :ref:`modindex`
 * :ref:`search`

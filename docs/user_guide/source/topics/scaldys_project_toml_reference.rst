@@ -25,5 +25,5 @@ section, key by key, and ``[format]`` and ``[ci]`` are read from the root
 file only.  See
 :ref:`uv_workspaces`.
 
-.. literalinclude:: ../../../../../scaldys-project.toml
+.. literalinclude:: ../../../../scaldys-project.toml
    :language: toml

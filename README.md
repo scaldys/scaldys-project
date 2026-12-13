@@ -86,13 +86,15 @@ latest versions, you have two primary options:
 
 ### Further reading
 
-The manual's Developers section covers everything else a contributor needs:
+The [Developer Guide](https://scaldys.github.io/scaldys-project/developer_guide/) covers
+everything else a contributor needs, and the [design documents](docs/design/) explain how
+and why the parts are built:
 
-- [Architecture](https://scaldys.github.io/scaldys-project/developers/architecture.html) — module
+- [Architecture](https://scaldys.github.io/scaldys-project/developer_guide/developers/architecture.html) — module
   layout, three-class composition pattern, execution flow, configuration
   loading, and why `compile_runner.py` runs as a subprocess
-- [Extension Points](https://scaldys.github.io/scaldys-project/developers/extension_points.html) —
+- [Extension Points](https://scaldys.github.io/scaldys-project/developer_guide/developers/extension_points.html) —
   design conventions and how to add Cython modules, build steps, or a new
   platform builder
-- [Contributing](https://scaldys.github.io/scaldys-project/developers/contributing.html) — linting, type
+- [Contributing](https://scaldys.github.io/scaldys-project/developer_guide/developers/contributing.html) — linting, type
   checking, building docs, versioning, and publishing

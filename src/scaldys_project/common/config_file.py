@@ -12,8 +12,8 @@ from scaldys_project.common.config import CONFIG_FILE_NAME, LINUX_ARCHITECTURES
 
 __all__ = ["CONFIG_REFERENCE_URL", "ConfigAnswers", "render_config"]
 
-#: The page of the manual that describes every key.
-CONFIG_REFERENCE_URL = "https://scaldys.github.io/scaldys-project/users/topics/configuration.html"
+#: The page of the user guide that describes every key.
+CONFIG_REFERENCE_URL = "https://scaldys.github.io/scaldys-project/topics/configuration.html"
 
 
 @dataclass

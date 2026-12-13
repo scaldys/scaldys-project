@@ -340,7 +340,7 @@ _ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_the_reference_file_documents_every_setting():
-    """scaldys-project.toml, the manual's full reference, names every section and key."""
+    """scaldys-project.toml, the user guide's full reference, names every section and key."""
     import dataclasses
     import re
 
@@ -356,22 +356,26 @@ def test_the_reference_file_documents_every_setting():
 
 
 def test_the_reference_file_keeps_the_defaults_of_scaldys_project():
-    """The reference file is scaldys-project's own: wheel_only, otherwise the defaults."""
-    from scaldys_project.common.config import BuildConfig, FormatConfig
+    """
+    The reference file is scaldys-project's own: wheel_only, the user guide shipped,
+    README.md and the design documents formatted, otherwise the defaults.
+    """
+    from scaldys_project.common.config import BuildConfig, DocsConfig, FormatConfig
 
     expected = BuildConfig(
         app=AppConfig(deployment_mode="wheel_only"),
-        format=FormatConfig(markdown_targets=["README.md"]),
+        docs=DocsConfig(public_doc_dirs=["user_guide"]),
+        format=FormatConfig(markdown_targets=["README.md", "docs/design"]),
     )
     assert load_config(_ROOT) == expected
 
 
-def test_the_manual_includes_the_reference_file():
-    """The manual includes scaldys-project.toml rather than a copy that would drift."""
-    page = _ROOT / "docs/manual/source/users/topics/scaldys_project_toml_reference.rst"
+def test_the_user_guide_includes_the_reference_file():
+    """The user guide includes scaldys-project.toml rather than a copy that would drift."""
+    page = _ROOT / "docs/user_guide/source/topics/scaldys_project_toml_reference.rst"
     text = page.read_text(encoding="utf-8")
-    assert ".. literalinclude:: ../../../../../scaldys-project.toml" in text
-    assert (page.parent / "../../../../../scaldys-project.toml").resolve() == (
+    assert ".. literalinclude:: ../../../../scaldys-project.toml" in text
+    assert (page.parent / "../../../../scaldys-project.toml").resolve() == (
         _ROOT / "scaldys-project.toml"
     )
     assert ".. code-block:: toml" not in text

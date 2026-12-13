@@ -1,8 +1,10 @@
 name: Deploy Documentation
 
-# The manual of a release, deployed to GitHub Pages (public), from main only: on
-# a v* tag, or a manual run, the job first checks that the commit is on main and
-# deploys nothing otherwise. GitHub cannot filter a tag push by branch.
+# The user guide and the developer guide of a release, deployed to GitHub Pages
+# (public): the user guide at the site root, the developer guide under
+# /developer_guide/. From main only: on a v* tag, or a manual run, the job first
+# checks that the commit is on main and deploys nothing otherwise. GitHub cannot
+# filter a tag push by branch.
 on:
   push:
     tags:
@@ -36,7 +38,7 @@ jobs:
         run: |
           git fetch --no-tags origin main
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::$GITHUB_REF_NAME is not on main: the manual is deployed from main only. Merge into main, push main, then tag a commit of main (or run the workflow on main)."
+            echo "::error::$GITHUB_REF_NAME is not on main: the documentation is deployed from main only. Merge into main, push main, then tag a commit of main (or run the workflow on main)."
             exit 1
           fi
 
@@ -47,7 +49,16 @@ jobs:
         run: uv sync --only-group dev
 
       - name: Build Sphinx HTML documentation
-        run: uv run sphinx-build -b html docs/manual/source build/manual/html
+        # Warnings are errors, so a broken reference is not deployed.
+        run: |
+          uv run sphinx-build -W --keep-going -b html docs/user_guide/source build/user_guide/html
+          uv run sphinx-build -W --keep-going -b html docs/developer_guide/source build/developer_guide/html
+
+      - name: Assemble the site
+        run: |
+          mkdir -p build/site
+          cp -r build/user_guide/html/. build/site/
+          cp -r build/developer_guide/html build/site/developer_guide
 
       - name: Setup Pages
         uses: actions/configure-pages@v6
@@ -55,7 +66,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: build/manual/html
+          path: build/site
 
   deploy-docs:
     needs: build-docs

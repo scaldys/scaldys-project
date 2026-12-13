@@ -23,6 +23,7 @@ troubleshoot an issue.
    windows_installer
    linux_builds
    uv_workspaces
+   markdown_formatting
 
 Guide summaries
 ===============
@@ -76,3 +77,7 @@ Guide summaries
     ``--package`` / ``--all-packages``, workspace-wide defaults, internal
     dependencies and their version constraints, and apps that bundle
     library members into one installer.
+
+:ref:`markdown_formatting_guide`
+    Which Markdown files ``format markdown`` and ``ci markdown`` process, how
+    to configure them, and how the CI workflow is kept in step.

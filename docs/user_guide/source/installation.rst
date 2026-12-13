@@ -12,7 +12,7 @@ your application.
 
    If you are setting up a development environment for ``scaldys-project``
    itself (cloning the repo, running tests, publishing), see
-   :ref:`contributing` instead.
+   `Contributing <https://scaldys.github.io/scaldys-project/developer_guide/developers/contributing.html>`_ in the Developer Guide instead.
 
 Requirements
 ------------
@@ -78,7 +78,7 @@ immediately without reinstalling::
 .. note::
 
    If you are contributing to ``scaldys-project`` itself (not just consuming
-   it), see :ref:`contributing` for the full development setup.
+   it), see `Contributing <https://scaldys.github.io/scaldys-project/developer_guide/developers/contributing.html>`_ in the Developer Guide for the full development setup.
 
 Verifying the installation
 ---------------------------

@@ -61,7 +61,7 @@ The build pipeline at a glance
          ▼
     ┌─────────────┐     Sphinx        ┌──────────────────────────┐
     │  docs/      │ ────────────────▶│ build/<name>/html/       │
-    │  manual/    │                   └──────────────┬───────────┘
+    │ user_guide/ │                   └──────────────┬───────────┘
     │  dev_guide/ │                                  │
     └─────────────┘                                  │ public_doc_dirs → installer
     ┌─────────────┐   Cython (opt.)  ┌─────────────────────────────┐
@@ -103,7 +103,8 @@ template that already has everything wired together:
   ``deployment_mode = "pyinstaller"``
 - ``packaging/windows/`` with a complete ``.iss`` script, auto-detecting
   launcher scripts, and an application icon
-- ``docs/manual/`` with a working Sphinx project (freely renameable)
+- ``docs/user_guide/`` and ``docs/developer_guide/``, two working Sphinx
+  projects (freely renameable)
 - ``pyproject.toml`` declaring ``scaldys-project[cython,windows,docs]`` as a
   dev dependency
 - GitHub Actions workflows for CI, PyPI publishing, and release management

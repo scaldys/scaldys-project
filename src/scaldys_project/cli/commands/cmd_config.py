@@ -460,4 +460,6 @@ def config_new(
         report_config_error(exc)
         raise typer.Exit(1) from exc
     logger.info(f"[bold green]✓ Created[/bold green] {escape(str(target))}")
-    logger.info("  Review it with 'scaldys-project config'; every key is described in the manual.")
+    logger.info(
+        "  Review it with 'scaldys-project config'; every key is described in the user guide."
+    )

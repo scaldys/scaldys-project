@@ -24,7 +24,7 @@ jobs:
         run: uv run ruff format --diff .
 
       - name: Markdown format check
-        run: uv run mdformat --check README.md
+        run: uv run mdformat --check README.md docs/design
 
       - name: PyRight type consistency
         run: uv run pyright ./src ./tests

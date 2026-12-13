@@ -18,7 +18,7 @@ Every command needs a valid ``scaldys-project.toml`` for the project it acts on
       Looked in:  C:\dev\my-app
       It says what to build and how; scaldys-project has no defaults for that.
       Create one with:  scaldys-project config new
-      See: https://scaldys.github.io/scaldys-project/users/topics/configuration.html
+      See: https://scaldys.github.io/scaldys-project/topics/configuration.html
 
 An invalid file (such as one without ``deployment_mode``) stops it the same
 way, naming the file and the setting.

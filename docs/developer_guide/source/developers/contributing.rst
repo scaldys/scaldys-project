@@ -118,7 +118,7 @@ to fix the files in place::
 After formatting, stage and commit the changes, then re-run ``ci all`` to
 confirm everything is clean.
 
-See :ref:`markdown_formatting_guide` for the full technical explanation of
+See `Markdown formatting <https://scaldys.github.io/scaldys-project/topics/markdown_formatting.html>`_ in the User Guide for the full technical explanation of
 how ``ci markdown`` and ``format markdown`` work, how target markdown files
 are discovered (``README.md`` and MkDocs documentation), and how local behaviour
 compares to GitHub Actions.
@@ -126,13 +126,28 @@ compares to GitHub Actions.
 Building the Documentation Locally
 ------------------------------------
 
-::
+The documentation has three parts:
 
-    uv run sphinx-build -b html docs/manual/source docs/manual/build/html
+* ``docs/user_guide/`` — the User Guide (Sphinx), published at the site root
+  and shipped with the builds (``public_doc_dirs``);
+* ``docs/developer_guide/`` — this Developer Guide (Sphinx), published under
+  ``/developer_guide/``;
+* ``docs/design/`` — the design documents (Markdown, formatted with
+  ``mdformat``), linked from :ref:`architecture`.
 
-Or via the convenience wrapper::
+Build both guides, with warnings as errors as in CI::
 
-    cd docs/manual && make html
+    uv run sphinx-build -W -b html docs/user_guide/source build/user_guide/html
+    uv run sphinx-build -W -b html docs/developer_guide/source build/developer_guide/html
+
+or with ``scaldys-project`` itself, which builds every documentation unit
+under ``docs/``::
+
+    uv run scaldys-project build docs
+
+Or via the convenience wrapper of one guide::
+
+    cd docs/user_guide && make html
 
 Versioning, Building, and Publishing
 --------------------------------------

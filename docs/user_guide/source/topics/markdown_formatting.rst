@@ -14,23 +14,14 @@ each stage — local CLI commands and GitHub Actions CI.
    :depth: 2
 
 
-Why mdformat for Markdown?
-==========================
+Why mdformat
+============
 
-Python tools such as Ruff and Pyright handle Python source files, but leave
-Markdown untouched.  Markdown files in a project — such as ``README.md`` and
-user-facing documentation pages — benefit from automated, deterministic
-formatting:
-
-* **Pure-Python toolchain** — ``mdformat`` is written in Python and runs directly
-  via ``uv run mdformat`` without requiring Node.js, npm, or wrapper frameworks
-  like ``pre-commit``.
-* **CommonMark compliance** — ``mdformat`` enforces standard CommonMark formatting,
-  producing clean, predictable Markdown syntax across all platforms.
-* **Consistent diffs** — list numbering, code block fences, indentation, and blank
-  lines are formatted deterministically.
-* **Unified developer experience** — Markdown checking and formatting work with
-  the exact same CLI idioms (``ci`` and ``format``) as Ruff and Pyright.
+``mdformat`` is a pure-Python, CommonMark-compliant formatter: it runs with
+``uv run mdformat``, without Node.js or ``pre-commit``, and is checked and
+applied with the same ``ci`` and ``format`` commands as Ruff.  The reasons
+behind this choice are in the design document `Markdown formatting
+<https://github.com/scaldys/scaldys-project/blob/main/docs/design/markdown-formatting.md>`_.
 
 
 Target File Scoping
@@ -45,7 +36,7 @@ Configured targets:
 When ``[format]`` defines ``markdown_targets`` in ``scaldys-project.toml``:
 
 * **File paths** (e.g. ``"README.md"``, ``"docs/guide.md"``) are targeted directly.
-* **Directory paths** (e.g. ``"docs/manual"``, ``"docs"``) are scanned recursively
+* **Directory paths** (e.g. ``"docs/design"``, ``"docs"``) are scanned recursively
   for all ``*.md`` files.
 * **Empty list** (``markdown_targets = []``) cleanly skips all Markdown formatting.
 
@@ -133,7 +124,7 @@ In GitHub Actions (``.github/workflows/ci.yml``), Markdown formatting is verifie
 in the ``code_quality`` job step::
 
     - name: Markdown format check
-      run: uv run mdformat --check README.md
+      run: uv run mdformat --check README.md docs/design
 
 Because ``mdformat`` runs with the ``--check`` flag, it will report any
 unformatted files and fail the CI job without making modifications on the runner.

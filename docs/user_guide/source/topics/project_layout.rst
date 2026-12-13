@@ -52,7 +52,7 @@ The following layout is the recommended structure for a project using
     │           ├── engine.py
     │           └── utils.py
     ├── docs/
-    │   ├── manual/                 ← Sphinx project (user guide)
+    │   ├── user_guide/             ← Sphinx project (user guide)
     │   │   ├── source/
     │   │   │   ├── conf.py
     │   │   │   └── index.rst
