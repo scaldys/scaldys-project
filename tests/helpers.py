@@ -12,7 +12,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from scaldys_project.platforms.linux import LinuxBuildEnvironment
+from scaldys_project.platforms.linux import LinuxBuildEnvironment, LinuxBuilder
+from scaldys_project.platforms.windows import WindowsBuilder
 
 #: The deployment_mode a test configuration gets when it sets none.
 DEFAULT_TEST_MODE = "wheel_only"
@@ -145,12 +146,14 @@ def declare_compiled_modules(member: Path, mode: str, modules: str = '"pkg"') ->
     )
 
 
-def pre_flight_step(builder: Any) -> Callable[[], object]:
+def pre_flight_step(builder: WindowsBuilder | LinuxBuilder) -> Callable[[], object]:
     """The callable of the builder's 'Pre-flight checks' step."""
     return dict(builder._distribution_steps())["Pre-flight checks"]
 
 
-def stub_build_work(builder: Any, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+def stub_build_work(
+    builder: WindowsBuilder | LinuxBuilder, monkeypatch: pytest.MonkeyPatch
+) -> MagicMock:
     """Replace what a build does after its checks; return the mock that records it."""
     work = MagicMock()
     monkeypatch.setattr(builder.env, "check_compliance", lambda **kwargs: None)

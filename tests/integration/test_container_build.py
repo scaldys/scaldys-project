@@ -13,7 +13,7 @@ from scaldys_project.platforms.container import ContainerError, image
 from scaldys_project.platforms.linux import normalize_arch
 from tests.helpers import write_file
 
-pytestmark = [pytest.mark.integration, pytest.mark.docker]
+pytestmark = [pytest.mark.integration, pytest.mark.slow, pytest.mark.docker]
 
 
 def _docker_runs() -> bool:

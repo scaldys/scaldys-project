@@ -53,8 +53,9 @@ The tests are split in two folders:
 - ``tests/unit/`` mirrors the package one module to one test module:
   ``src/scaldys_project/common/config.py`` is tested in
   ``tests/unit/common/test_config.py``.  A unit test calls the functions and
-  classes of its module directly; small projects in ``tmp_path`` and external
-  programs replaced by mocks are fine.
+  classes of its module directly; small projects in ``tmp_path``, external
+  programs replaced by mocks, and short runs of the test's own Python
+  interpreter (``sys.executable``) are fine.
 - ``tests/integration/`` holds the tests that go through the command line
   (``CliRunner``), run a real external program (``sh``, ``uv build``,
   PyInstaller, Docker, the host's C compiler) or a whole build.
