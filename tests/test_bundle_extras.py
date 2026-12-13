@@ -7,16 +7,14 @@ import pytest
 from scaldys_project.common.build import BuildEnvironment
 from scaldys_project.common.workspace import WorkspaceError, load_workspace
 from scaldys_project.platforms.linux import LinuxBuildEnvironment
-
-from .conftest import _write, make_member
-from .helpers import write_config
+from tests.helpers import make_member, write_config, write_file
 
 
 @pytest.fixture
 def ws(tmp_path: Path) -> Path:
     """An umbrella app with extras, like trill-py; 'core' has an extra 'report'."""
     root = tmp_path / "ws"
-    _write(
+    write_file(
         root / "pyproject.toml",
         '[tool.uv.workspace]\nmembers = ["packages/*"]\n'
         "[tool.uv.sources]\n"
@@ -24,7 +22,7 @@ def ws(tmp_path: Path) -> Path:
             f"{n} = {{ workspace = true }}\n" for n in ("store", "report", "core", "viz", "app")
         ),
     )
-    _write(root / ".python-version", "3.13\n")
+    write_file(root / ".python-version", "3.13\n")
     make_member(root, "store", version="1.0.0", mode="wheel_only")
     make_member(root, "report", version="1.0.0", mode="wheel_only", dependencies=["store==1.0.0"])
     make_member(
@@ -84,7 +82,7 @@ def test_extras_order_the_build(ws):
 
 def test_bundle_extras_in_the_environment(ws):
     app = ws / "packages" / "app"
-    _write(
+    write_file(
         app / "scaldys-project.toml",
         '[app]\ndeployment_mode = "pyinstaller"\nbundle_extras = ["rotating"]\n',
     )
@@ -111,7 +109,7 @@ def test_a_bundled_extra_constraint_is_checked(ws):
     text = (
         (app / "pyproject.toml").read_text().replace('viz = ["viz==1.0.0"]', 'viz = ["viz==2.0.0"]')
     )
-    _write(app / "pyproject.toml", text)
+    write_file(app / "pyproject.toml", text)
     write_config(app, '[app]\nbundle_extras = ["viz"]\n')
     issues = BuildEnvironment(app)._check_internal_constraints()
     assert any("viz==2.0.0" in i for i in issues)
@@ -124,6 +122,6 @@ def test_without_bundle_extras_the_requirement_is_the_name(ws):
 def test_bundle_extras_must_be_a_list(tmp_path):
     from scaldys_project.common.config import load_config
 
-    _write(tmp_path / "scaldys-project.toml", '[app]\nbundle_extras = "all"\n')
+    write_file(tmp_path / "scaldys-project.toml", '[app]\nbundle_extras = "all"\n')
     with pytest.raises(RuntimeError, match="bundle_extras"):
         load_config(tmp_path)

@@ -11,7 +11,7 @@ from scaldys_project.common.workspace import (
     find_workspace_root,
     load_workspace,
 )
-from tests.conftest import make_member
+from tests.helpers import make_member
 
 
 def test_find_workspace_from_root_member_and_subfolder(tmp_workspace):

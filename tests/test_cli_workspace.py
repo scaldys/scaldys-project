@@ -8,8 +8,7 @@ from unittest.mock import MagicMock, patch
 from typer.testing import CliRunner
 
 from scaldys_project.cli.cli import app
-from tests.conftest import make_member
-from tests.helpers import write_config
+from tests.helpers import make_member, write_config
 
 runner = CliRunner()
 

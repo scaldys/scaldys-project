@@ -11,8 +11,7 @@ import pytest
 from scaldys_project.platforms import container
 from scaldys_project.platforms.container import ContainerError, docker_command, image
 from scaldys_project.platforms.linux import normalize_arch
-
-from .conftest import make_member
+from tests.helpers import make_member
 
 
 def _write(path: Path, text: str = "") -> Path:

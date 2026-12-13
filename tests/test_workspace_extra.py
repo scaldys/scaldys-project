@@ -16,8 +16,7 @@ from scaldys_project.cli.utils import resolve_targets, run_for_targets
 from scaldys_project.common.compile_runner import _load_cython_config
 from scaldys_project.common.workspace import find_workspace
 from scaldys_project.windows.builder import Compiler, WindowsBuildEnvironment, WindowsBuilder
-from tests.conftest import make_member
-from tests.helpers import write_config
+from tests.helpers import make_member, write_config
 
 runner = CliRunner()
 

@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from scaldys_project.windows.builder import Compiler, Packager, WindowsBuildEnvironment
-from tests.conftest import make_member
+from tests.helpers import make_member
 
 FAKE_UV = "C:\\fake\\uv.exe"
 

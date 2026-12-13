@@ -3,7 +3,7 @@
 import pytest
 
 from scaldys_project.cli.utils import TargetError, resolve_targets, workspace_root
-from tests.conftest import make_member
+from tests.helpers import make_member
 
 
 def test_virtual_root_without_selection_lists_members(tmp_workspace, monkeypatch):
