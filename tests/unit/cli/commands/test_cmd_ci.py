@@ -32,7 +32,7 @@ def test_ci_steps_show_their_commands(tmp_path, monkeypatch, caplog, command, sh
 
 @pytest.fixture
 def docs_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A standalone project with two Markdown files to check, at the working directory."""
+    """A standalone project with a [format] config and two Markdown files, at the working directory."""
     write_file(tmp_path / "pyproject.toml", '[project]\nname = "solo"\nversion = "1"\n')
     write_file(tmp_path / "README.md", "# solo\n")
     write_file(tmp_path / "docs" / "site" / "index.md", "# site\n")
