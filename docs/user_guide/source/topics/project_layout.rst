@@ -48,6 +48,9 @@ The following layout is the recommended structure for a project using
     │   └── myapp/                  ← Python source packages
     │       ├── __init__.py
     │       ├── __main__.py         ← application entry point (not needed in wheel_only mode)
+    │       ├── _pyinstaller/       ← PyInstaller hooks, shipped in the wheel (optional)
+    │       │   ├── __init__.py     ← get_hook_dirs(): entry point pyinstaller40
+    │       │   └── hooks/          ← hook-myapp.py (a folder, not a package)
     │       └── core/
     │           ├── engine.py
     │           └── utils.py
@@ -61,7 +64,6 @@ The following layout is the recommended structure for a project using
     │       └── source/
     │           └── conf.py
     ├── packaging/
-    │   ├── hooks/                  ← PyInstaller hooks (e.g. hook-myapp.py)
     │   └── windows/                ← Windows packaging files (default location)
     │       ├── myapp.iss           ← Inno Setup script (pyinstaller/pyruntime modes)
     │       ├── myapp_commandline.bat
@@ -108,10 +110,42 @@ The directory containing Windows packaging files defaults to
     [windows]
     script_dir = "deploy/windows"
 
-Custom PyInstaller hooks are placed in ``packaging/hooks/`` (e.g.
-``hook-<package_name>.py``).  ``scaldys-project`` automatically passes this
-directory to PyInstaller as an additional hooks directory when building in
-``pyinstaller`` mode.
+PyInstaller hooks
+-----------------
+
+A project ships its PyInstaller hooks in its package, the same way for an
+application and for a library: ``src/<package_name>/_pyinstaller/hooks/``
+(``hook-<package_name>.py``, and hooks for third-party packages that have none),
+found by PyInstaller through the ``pyinstaller40`` entry point ``hook-dirs``.
+PyInstaller reads that entry point from every installed distribution, so the
+hooks work wherever the package is installed: in the project's own build, in a
+workspace app that bundles the member, and in any application that freezes the
+wheel.  ``scaldys-project`` passes no ``--additional-hooks-dir``.
+
+``src/<package_name>/_pyinstaller/__init__.py``:
+
+.. code-block:: python
+
+    from pathlib import Path
+
+
+    def get_hook_dirs() -> list[str]:
+        return [str(Path(__file__).resolve().parent / "hooks")]
+
+``pyproject.toml``:
+
+.. code-block:: toml
+
+    [project.entry-points.pyinstaller40]
+    hook-dirs = "<package_name>._pyinstaller:get_hook_dirs"
+
+    [tool.setuptools.package-data]
+    "<package_name>" = ["_pyinstaller/hooks/*.py"]
+
+``hooks/`` has no ``__init__.py``: it is package data, not a package, so
+``--collect-submodules`` never turns a hook into a hidden import.  Run
+``uv sync`` after adding the entry point, so the installed metadata carries it.
+A hook left in ``packaging/hooks/`` is not used: the build warns about it.
 
 Examples directory
 ------------------

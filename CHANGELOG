@@ -12,11 +12,27 @@
 ------------
 
 **Changed**:
+    - PyInstaller hooks: the build passes no ``--additional-hooks-dir``.  A
+      project ships its hooks in its package,
+      ``src/<package>/_pyinstaller/hooks/``, and declares the folder with the
+      ``pyinstaller40`` entry point ``hook-dirs``, which PyInstaller reads from
+      every installed distribution: the same layout for an application and a
+      library, and the hooks of a workspace dependency or of any wheel are
+      found without an argument.  A hook left in ``packaging/hooks/`` is not
+      used; the build warns about it, naming the files.
     - The link in the message of a missing or invalid ``scaldys-project.toml``
       (and in a new file's header) points to the configuration page of the
       User Guide, ``https://scaldys.github.io/scaldys-project/topics/configuration.html``.
 
+**Removed**:
+    - ``packaging/hooks/`` of the project and of its workspace dependencies is
+      no longer passed to PyInstaller, nor the older ``extra_hooks/`` of the
+      compiled source tree.
+
 **Docs**:
+    - *Project Layout* describes the PyInstaller hooks in the package
+      (``_pyinstaller/``, the entry point ``pyinstaller40``); *Windows
+      Executable*, *uv Workspaces* and *CLI Usage* follow.
     - The manual is split, as in the other Scaldys projects, into the User
       Guide (``docs/user_guide/``, published at the site root and copied to
       ``artifacts/documentation/`` by ``build all``), the Developer Guide

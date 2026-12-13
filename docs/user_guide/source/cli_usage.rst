@@ -654,7 +654,7 @@ For full details on each mode see :ref:`windows_exe`.
 member that depends on other workspace members first builds their wheels
 (each member once per command run) into ``build/internal_wheels/``.  In
 ``pyinstaller`` mode PyInstaller then bundles them (``--paths``,
-``--collect-submodules``, ``--copy-metadata``, their ``packaging/hooks``);
+``--collect-submodules``, ``--copy-metadata``; their hooks come from their packages);
 in ``pyruntime`` mode they are staged into ``artifacts/windows-x86_64/portable/wheels/``
 and the offline PythonRuntime install finds them with ``--find-links``.
 See :ref:`uv_workspaces`.

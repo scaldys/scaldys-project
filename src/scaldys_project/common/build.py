@@ -126,6 +126,30 @@ def _staged_package_data(package_data: dict[str, list[str]]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _warn_unused_hooks(project_paths: list[Path]) -> None:
+    """
+    Warn about PyInstaller hooks left in ``packaging/hooks/``.
+
+    The build no longer passes that folder to PyInstaller: hooks are found in
+    the packages, through their ``pyinstaller40`` entry point ``hook-dirs``.
+
+    Parameters
+    ----------
+    project_paths : list of Path
+        The root folders of the project and of its internal dependencies.
+    """
+    for path in project_paths:
+        hooks = sorted((path / "packaging" / "hooks").glob("*.py"))
+        if hooks:
+            logger.warning(
+                "PyInstaller ignores the hooks in %s (%s): move them into the package, "
+                "src/<package>/_pyinstaller/hooks/, and declare the folder with the "
+                "pyinstaller40 entry point hook-dirs.",
+                path / "packaging" / "hooks",
+                ", ".join(h.name for h in hooks),
+            )
+
+
 def compiled_sources(compiled_path: Path) -> set[str]:
     """
     Return the ``.py`` files, relative to *compiled_path*, that were compiled there.
@@ -452,6 +476,12 @@ class Compiler:
         UPX compression is disabled (``--noupx``) because UPX-packed binaries
         trigger false-positive detections in some Windows antivirus products.
 
+        No ``--additional-hooks-dir`` is passed: a project ships its PyInstaller
+        hooks in its package (``src/<package>/_pyinstaller/hooks/``) and declares
+        the folder with the ``pyinstaller40`` entry point ``hook-dirs``, which
+        PyInstaller reads from every installed distribution. A hook left in
+        ``packaging/hooks/`` is no longer used: a warning names it.
+
         Raises
         ------
         RuntimeError
@@ -462,10 +492,6 @@ class Compiler:
         entry_point = self.env.src_compiled_dir_path.joinpath(
             f"{self.env.project_package_name}", "__main__.py"
         )
-        hooks_dir = self.env.project_path.joinpath("packaging", "hooks")
-        if not hooks_dir.exists():
-            hooks_dir = self.env.src_compiled_dir_path.joinpath("extra_hooks")
-
         # Internal workspace dependencies: their staged build/compiled/ trees go
         # ahead of the app's own on the search path, so PyInstaller picks the
         # staged (possibly Cython-compiled) copy over the editable install.
@@ -496,8 +522,7 @@ class Compiler:
             "--noupx",  # UPX disabled: causes false-positive AV detections on some systems
         ]
 
-        if hooks_dir.exists():
-            cmd.extend(["--additional-hooks-dir", str(hooks_dir)])
+        _warn_unused_hooks([self.env.project_path, *(dep.path for dep in closure)])
 
         for dep in closure:
             # Plugins load through entry points, which PyInstaller's analysis
@@ -505,9 +530,6 @@ class Compiler:
             # importlib.metadata.entry_points() and version() work when frozen.
             cmd.extend(["--collect-submodules", dep.package_name])
             cmd.extend(["--copy-metadata", dep.name])
-            dep_hooks = dep.path / "packaging" / "hooks"
-            if dep_hooks.is_dir():
-                cmd.extend(["--additional-hooks-dir", str(dep_hooks)])
 
         icon = self.env.icon_file_path
         if icon is not None and icon.exists():
@@ -594,9 +616,9 @@ class Compiler:
             safe_copy(_license_file, _license_dest)
 
         # Restrict setuptools package discovery to the project package only.
-        # build/compiled/ contains extra_hooks/ (PyInstaller hooks) alongside the
-        # package directory, and setuptools flat-layout auto-discovery refuses to
-        # proceed when it finds more than one top-level package.
+        # build/compiled/ may hold other folders alongside the package directory,
+        # and setuptools flat-layout auto-discovery refuses to proceed when it
+        # finds more than one top-level package.
         #
         # Strip any existing copies of these sections before appending so that we
         # don't produce duplicate TOML table headers when the source pyproject.toml

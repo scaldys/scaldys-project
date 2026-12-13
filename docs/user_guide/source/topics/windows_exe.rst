@@ -98,7 +98,7 @@ How the wheel is built
 2. The copy of ``pyproject.toml`` is patched to:
 
    - restrict package discovery to the project package only (excluding
-     legacy ``extra_hooks/`` and other non-package directories), and
+     other non-package directories), and
    - declare ``*.pyd`` files as package data so that setuptools includes the
      compiled extensions in the wheel.
 
@@ -170,21 +170,19 @@ set of options tuned for Windows distribution.
     package, ensuring dynamically-imported submodules are included.
 
 **Hook file handling**
-    If a ``packaging/hooks/`` directory exists at the project root,
-    ``scaldys-project`` passes it to PyInstaller as an additional hooks
-    directory (``--additional-hooks-dir``).  For backward compatibility, if
-    ``packaging/hooks/`` is not found, ``scaldys-project`` falls back to
-    checking for ``extra_hooks/`` in the compiled source tree.  Hook files
-    should be named ``hook-<package_name>.py`` (e.g.,
-    ``hook-scaldys_template.py``) to be correctly discovered by
-    PyInstaller.
+    PyInstaller finds the hooks of the project and of its dependencies in
+    their packages (``src/<package_name>/_pyinstaller/hooks/``), through
+    their ``pyinstaller40`` entry point ``hook-dirs``; ``scaldys-project``
+    passes no ``--additional-hooks-dir``.  Hook files are named
+    ``hook-<module>.py`` (e.g. ``hook-scaldys_template.py``).  A hook left in
+    ``packaging/hooks/`` is not used, and the build warns about it.  See
+    :ref:`project_layout`.
 
 **Internal workspace dependencies**
     In a uv workspace, an app member that depends on other members also
     gets, for each of them, ``--paths <dep>/build/compiled`` (ahead of its
-    own), ``--collect-submodules <dep_package>``, ``--copy-metadata <dep>``
-    and ``--additional-hooks-dir <dep>/packaging/hooks`` when that folder
-    exists.  See :ref:`uv_workspaces`.
+    own), ``--collect-submodules <dep_package>`` and ``--copy-metadata <dep>``;
+    their hooks come from their packages.  See :ref:`uv_workspaces`.
 
 **Icon support**
     If ``<project_name>.ico`` is found in ``[windows] script_dir``, it is

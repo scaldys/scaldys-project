@@ -225,9 +225,11 @@ What happens next depends on the app's deployment mode:
       through entry points are invisible to PyInstaller's import analysis;
     - ``--copy-metadata <dep>``, which also carries ``entry_points.txt`` so
       ``importlib.metadata.entry_points()`` and ``version()`` work in the
-      frozen executable;
-    - ``--additional-hooks-dir <dep>/packaging/hooks`` when that folder
-      exists, for the dependency's data files.
+      frozen executable.
+
+    The dependency's PyInstaller hooks (for its data files) need no argument:
+    they are in its package, found through its ``pyinstaller40`` entry point
+    (:ref:`project_layout`).
 
     ``--copy-metadata`` needs the dependencies installed in the active
     environment.  The compliance check reports a missing one and suggests

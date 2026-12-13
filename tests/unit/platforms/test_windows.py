@@ -309,7 +309,6 @@ def test_missing_dist_hint_mentions_all_packages(tmp_workspace, caplog):
 
 def test_pyinstaller_args_include_internal_closure(tmp_workspace):
     """The app's PyInstaller command bundles its internal dependencies."""
-    (tmp_workspace.lib / "packaging" / "hooks").mkdir(parents=True)
     env = WindowsBuildEnvironment(tmp_workspace.app)
     with patch.object(env, "run_command", return_value=("", "")) as run_command:
         Compiler(env).run_pyinstaller()
@@ -322,8 +321,30 @@ def test_pyinstaller_args_include_internal_closure(tmp_workspace):
     assert cmd[cmd.index("--copy-metadata") + 1] == "wslib"
     collected = [cmd[i + 1] for i, a in enumerate(cmd) if a == "--collect-submodules"]
     assert collected == ["wsapp", "wslib"]
-    hooks = [cmd[i + 1] for i, a in enumerate(cmd) if a == "--additional-hooks-dir"]
-    assert str(tmp_workspace.lib / "packaging" / "hooks") in hooks
+    # Hooks come from the packages (entry point pyinstaller40), never from a folder.
+    assert "--additional-hooks-dir" not in cmd
+
+
+def test_pyinstaller_warns_about_hooks_left_in_packaging(tmp_workspace, caplog):
+    """A hook in packaging/hooks/ is no longer passed to PyInstaller: a warning names it."""
+    for member in (tmp_workspace.app, tmp_workspace.lib):
+        hooks = member / "packaging" / "hooks"
+        hooks.mkdir(parents=True)
+        (hooks / f"hook-{member.name}.py").write_text("", encoding="utf-8")
+    (tmp_workspace.app / "packaging" / "hooks" / "README.md").write_text("", encoding="utf-8")
+    env = WindowsBuildEnvironment(tmp_workspace.app)
+    with (
+        patch.object(env, "run_command", return_value=("", "")) as run_command,
+        caplog.at_level(logging.WARNING),
+    ):
+        Compiler(env).run_pyinstaller()
+
+    assert "--additional-hooks-dir" not in run_command.call_args.args[0]
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) == 2
+    assert any("hook-wsapp.py" in w for w in warnings)
+    assert any("hook-wslib.py" in w for w in warnings)
+    assert all("_pyinstaller/hooks" in w and "README.md" not in w for w in warnings)
 
 
 def test_pyinstaller_args_standalone_unchanged(tmp_workspace):
