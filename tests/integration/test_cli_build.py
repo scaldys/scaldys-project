@@ -1,5 +1,6 @@
 """The ``build`` command: platforms per host and --package / --all-packages."""
 
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -62,11 +63,17 @@ def test_build_all_builds_the_host_platform(project, monkeypatch):
     windows.assert_not_called()
 
 
-def _linux_builds(container: MagicMock, native: MagicMock) -> list[tuple[str, bool]]:
-    """``(arch, in a container)`` of every Linux build, containers first."""
-    return [(c.args[1], True) for c in container.call_args_list] + [
-        (c.kwargs["arch"], False) for c in native.call_args_list
-    ]
+def _record_linux_builds(container: MagicMock, native: MagicMock) -> list[tuple[str, bool]]:
+    """Make the mocked builds record ``(arch, in a container)``, in the order they run."""
+    builds: list[tuple[str, bool]] = []
+    container.side_effect = lambda path, arch, **kwargs: builds.append((arch, True))
+
+    def native_build(path: Path, **kwargs: object) -> MagicMock:
+        builds.append((str(kwargs["arch"]), False))
+        return MagicMock()
+
+    native.side_effect = native_build
+    return builds
 
 
 def test_build_platforms_on_windows(project, monkeypatch):
@@ -75,10 +82,11 @@ def test_build_platforms_on_windows(project, monkeypatch):
         patch.object(cmd_build, "build_in_container") as container,
         patch.object(cmd_build, "LinuxBuilder") as native,
     ):
+        builds = _record_linux_builds(container, native)
         result = runner.invoke(app, ["build", "platforms"])
     assert result.exit_code == 0, result.output
     windows.return_value.build_distribution.assert_called_once()
-    assert _linux_builds(container, native) == [("x86_64", True), ("aarch64", True)]
+    assert builds == [("x86_64", True), ("aarch64", True)]
 
 
 def test_build_platforms_on_linux_x86_64(project, monkeypatch):
@@ -89,11 +97,11 @@ def test_build_platforms_on_linux_x86_64(project, monkeypatch):
         patch.object(cmd_build, "build_in_container") as container,
         patch.object(cmd_build, "LinuxBuilder") as native,
     ):
+        builds = _record_linux_builds(container, native)
         result = runner.invoke(app, ["build", "platforms"])
     assert result.exit_code == 0, result.output
     windows.assert_not_called()
-    native.return_value.build_distribution.assert_called_once()
-    assert _linux_builds(container, native) == [("aarch64", True), ("x86_64", False)]
+    assert builds == [("x86_64", False), ("aarch64", True)]
 
 
 def test_build_all_package_selection_order(tmp_workspace, monkeypatch):

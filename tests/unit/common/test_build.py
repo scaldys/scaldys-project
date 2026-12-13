@@ -1,5 +1,6 @@
 """Unit tests of ``scaldys_project.common.build``: the build environment and the shared pipeline."""
 
+import os
 import tomllib
 from pathlib import Path
 from types import SimpleNamespace
@@ -382,12 +383,31 @@ def _dotted_project(root: Path) -> Path:
 
 
 def test_the_wheel_of_a_dotted_hyphenated_name_is_found(tmp_path, monkeypatch, fake_uv):
-    """The build finds the PEP 427 file name uv writes for a dotted/hyphenated project."""
+    """The build finds the PEP 427 file name of a dotted/hyphenated project."""
     project = _dotted_project(tmp_path / "pkg")
-    build_windows(project, monkeypatch)
-    assert [w.name for w in (project / "dist").glob("*.whl")] == [
-        "my_pkg_name-1.0-py3-none-any.whl"
-    ]
+
+    def uv_build(env, cmd, err_msg, cwd=None):
+        # What uv writes for My.Pkg-Name 1.0 (PEP 427: runs of -_. become _, lower case).
+        write_file(project / "dist" / "my_pkg_name-1.0-py3-none-any.whl")
+        return "", ""
+
+    monkeypatch.setattr(BaseBuildEnvironment, "run_command", uv_build)
+    build_windows(project, monkeypatch)  # raises "No wheel" when the name does not match
+
+
+def test_the_member_wheel_is_taken_among_other_wheels(tmp_workspace, fake_uv, monkeypatch):
+    """A wheel of another project next to the member's own is not collected."""
+
+    def uv_build_next_to_another(env, cmd, err_msg, cwd=None):
+        result = fake_uv.run_command(env, cmd, err_msg, cwd)
+        # The newest wheel in dist/ is another project's.
+        other = write_file(env.project_path / "dist" / "other-0.1.0-py3-none-any.whl")
+        os.utime(other, (other.stat().st_mtime + 60, other.stat().st_mtime + 60))
+        return result
+
+    monkeypatch.setattr(BaseBuildEnvironment, "run_command", uv_build_next_to_another)
+    wheels = WindowsBuilder(tmp_workspace.app).build_internal_deps()
+    assert [w.name for w in wheels] == ["wslib-0.1.0-py3-none-any.whl"]
 
 
 def test_a_build_without_the_project_wheel_fails(tmp_path, monkeypatch, fake_uv):

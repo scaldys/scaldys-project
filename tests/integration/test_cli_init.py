@@ -37,9 +37,12 @@ def test_init_creates_a_project_with_a_valid_configuration(tmp_path, monkeypatch
     assert "demo-app 0.1.0" in result.output
 
 
-def test_init_refuses_inside_workspace(tmp_workspace, monkeypatch):
-    """init refuses to run inside an existing uv workspace."""
+@pytest.mark.usefixtures("info_logs")
+def test_init_refuses_inside_workspace(tmp_workspace, monkeypatch, caplog):
+    """init refuses to run inside an existing uv workspace, before it asks anything."""
     monkeypatch.chdir(tmp_workspace.lib)
     result = runner.invoke(app, ["init"], input=init_answers("wheel_only"))
     assert result.exit_code == 1
-    assert "Project name" not in result.output  # it asks nothing
+    assert "Refusing to create a project inside the uv workspace" in caplog.text
+    assert "Project name" not in result.output
+    assert not (tmp_workspace.lib / "demo-app").exists()

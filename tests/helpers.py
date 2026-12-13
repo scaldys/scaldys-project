@@ -232,19 +232,25 @@ def compliance_issues(env: WindowsBuildEnvironment, caplog: pytest.LogCaptureFix
     Run ``env.check_compliance(require_exe=True)``; return the issues it reports.
 
     Every package counts as installed in the virtual environment, as after ``uv sync``.
+    The check must stop the build exactly when it reports issues, so that a change in
+    how the issues are logged cannot pass for a project without issues.
     """
     caplog.clear()
+    stopped = False
     with patch("importlib.metadata.distribution"), caplog.at_level(logging.INFO):
         try:
             env.check_compliance(require_exe=True)
         except SystemExit:
-            pass
+            stopped = True
     marker = "\u2717[/red] "
-    return [
+    issues = [
         message.split(marker, 1)[1]
         for message in (r.getMessage() for r in caplog.records)
         if marker in message
     ]
+    if stopped != bool(issues):
+        raise AssertionError(f"check_compliance stopped={stopped} but logged issues={issues}")
+    return issues
 
 
 # --- builds that need a compiler ------------------------------------------------------

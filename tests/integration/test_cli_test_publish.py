@@ -81,7 +81,13 @@ def test_publish_skips_private_members(tmp_workspace, monkeypatch):
         extra_project='classifiers = ["Private :: Do Not Upload"]\n',
     )
     for member in ("wslib", "wsapp", "wsprivate"):
-        write_file(tmp_workspace.root / "packages" / member / "dist" / f"{member}-1-cp313-none.whl")
+        write_file(
+            tmp_workspace.root
+            / "packages"
+            / member
+            / "dist"
+            / f"{member}-1-cp313-cp313-win_amd64.whl"
+        )
     monkeypatch.chdir(tmp_workspace.root)
     with patch("scaldys_project.cli.commands.cmd_publish.subprocess.run") as run:
         run.return_value.returncode = 0
