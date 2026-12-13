@@ -79,8 +79,11 @@ exclude = ["artifacts", "build", "dist", ".venv"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = ["--strict-markers"]
 markers = [
-    "slow: runs real uv builds (deselect with -m \"not slow\")",
+    "unit: tests one module through its functions and classes (tests/unit/)",
+    "integration: tests the CLI, real external programs or a whole pipeline (tests/integration/)",
+    "slow: runs real builds that take seconds (deselect with -m \"not slow\")",
     "docker: builds in a Linux container (skipped when Docker does not run)",
 ]
 
