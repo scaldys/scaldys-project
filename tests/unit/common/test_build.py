@@ -4,7 +4,6 @@ import logging
 import tomllib
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
 
 import pytest
 
@@ -12,14 +11,12 @@ from scaldys_project.common import build
 from scaldys_project.common.build import (
     BuildEnvironment,
     Compiler,
-    _remove_toml_sections,
-    _staged_package_data,
 )
 from scaldys_project.platforms.linux import LinuxBuildEnvironment
 from scaldys_project.platforms.windows import WindowsBuildEnvironment, WindowsBuilder
 from tests.helpers import (
-    FAKE_UV_EXE,
     PACKAGE_DATA_TOML,
+    build_windows,
     declare_compiled_modules,
     write_config,
     write_file,
@@ -190,12 +187,25 @@ def test_internal_constraint_missing_warns(tmp_workspace, caplog):
     assert any("no version" in r.message for r in caplog.records)
 
 
-def test_remove_toml_sections_sub_tables_and_arrays():
+def _staged_pyproject(root: Path, monkeypatch: pytest.MonkeyPatch, tables: str = "") -> str:
+    """
+    Build the wheel of a standalone project ``x`` whose pyproject.toml ends with *tables*.
+
+    Returns the pyproject.toml staged in build/compiled/ for ``uv build``.
+    """
+    write_file(root / "pyproject.toml", '[project]\nname = "x"\nversion = "1.0.0"\n\n' + tables)
+    write_file(root / ".python-version", "3.13\n")
+    write_file(root / "src" / "x" / "__init__.py")
+    write_config(root, '[app]\ndeployment_mode = "wheel_only"\n')
+    env = build_windows(root, monkeypatch).env
+    return (env.src_compiled_dir_path / "pyproject.toml").read_text(encoding="utf-8")
+
+
+def test_the_staged_pyproject_drops_uv_sub_tables_and_arrays(tmp_path, monkeypatch, fake_uv):
     """Dotted sub-tables and arrays of tables are removed; other tables stay."""
-    text = (
-        "[project]\n"
-        'name = "x"\n'
-        "\n"
+    staged = _staged_pyproject(
+        tmp_path / "x",
+        monkeypatch,
         "[tool.uv.sources]\n"
         "a = { workspace = true }\n"
         "\n"
@@ -209,55 +219,57 @@ def test_remove_toml_sections_sub_tables_and_arrays():
         "package = true\n"
         "\n"
         "[tool.uv.sourcesish]\n"
-        "keep = 1\n"
+        "keep = 1\n",
     )
-    out = _remove_toml_sections(text, "tool.uv.sources", "tool.uv.index")
-    assert "workspace = true" not in out
-    assert "example.invalid" not in out
-    assert "internal" not in out
-    assert "[tool.uv]\npackage = true" in out
-    assert "[tool.uv.sourcesish]\nkeep = 1" in out
-    assert '[project]\nname = "x"' in out
+    assert "workspace = true" not in staged
+    assert "example.invalid" not in staged
+    assert "internal" not in staged
+    assert "[tool.uv]\npackage = true" in staged
+    assert "[tool.uv.sourcesish]\nkeep = 1" in staged
+    assert staged.startswith('[project]\nname = "x"')
 
 
-def test_remove_toml_sections_bracket_continuation_lines():
-    """A multi-line array line starting with '[' does not end the section early."""
-    text = (
-        "[tool.uv.workspace]\n"
-        "members = [\n"
+def test_the_staged_pyproject_drops_a_table_with_bracket_continuation_lines(
+    tmp_path, monkeypatch, fake_uv
+):
+    """A multi-line array line starting with '[' does not end the removed table early."""
+    staged = _staged_pyproject(
+        tmp_path / "x",
+        monkeypatch,
+        "[tool.setuptools.packages.find]\n"
+        "exclude = [\n"
         '["nested", "array"],\n'
-        '"packages/*",\n'
+        '"tests*",\n'
         "]\n"
         "\n"
-        "[project]\n"
-        'name = "x"\n'
+        "[tool.other]\n"
+        "kept = true\n",
     )
-    out = _remove_toml_sections(text, "tool.uv.workspace")
-    assert out == '[project]\nname = "x"\n'
+    assert "nested" not in staged
+    assert '"tests*"' not in staged
+    assert "[tool.other]\nkept = true" in staged
 
 
-def test_remove_toml_sections_header_with_comment():
+def test_the_staged_pyproject_drops_a_table_whose_header_has_a_comment(
+    tmp_path, monkeypatch, fake_uv
+):
     """A header followed by a comment is still recognised."""
-    text = "[tool.uv.sources]  # local\na = { workspace = true }\n[project]\nname = 'x'\n"
-    assert _remove_toml_sections(text, "tool.uv.sources") == "[project]\nname = 'x'\n"
+    staged = _staged_pyproject(
+        tmp_path / "x", monkeypatch, "[tool.uv.sources]  # local\na = { workspace = true }\n"
+    )
+    assert "tool.uv.sources" not in staged
+    assert "workspace = true" not in staged
 
 
-def _fake_uv_build(env: WindowsBuildEnvironment):
-    """Return a run_command side effect that writes the expected wheel file."""
-
-    def side_effect(cmd, err_msg, cwd=None):
-        out_dir = Path(cmd[cmd.index("--out-dir") + 1])
-        out_dir.mkdir(parents=True, exist_ok=True)
-        name = env.project_name.replace("-", "_")
-        (out_dir / f"{name}-{env.version}-py3-none-any.whl").write_bytes(b"")
-        return "", ""
-
-    return side_effect
+def _wheel_only(member: Path) -> None:
+    """Make a workspace member wheel_only, so that its build is the wheel alone."""
+    write_file(member / "scaldys-project.toml", '[app]\ndeployment_mode = "wheel_only"\n')
 
 
-def test_build_wheel_stages_member_pyproject(tmp_workspace):
+def test_build_wheel_stages_member_pyproject(tmp_workspace, monkeypatch, fake_uv):
     """The staged pyproject has no uv tables, license files are copied, --no-sources is used."""
     app = tmp_workspace.app
+    _wheel_only(app)
     (app / "LICENSE").write_text("MIT\n")
     (app / "licenses").mkdir()
     (app / "licenses" / "THIRD_PARTY.txt").write_text("3rd\n")
@@ -268,19 +280,12 @@ def test_build_wheel_stages_member_pyproject(tmp_workspace):
             'license-files = ["LICEN[CS]E*", "licenses/*.txt"]\ndependencies = [',
         )
     )
-    env = WindowsBuildEnvironment(app)
-    compiler = Compiler(env)
-    compiler.run_cython()
 
-    with (
-        patch("scaldys_project.common.build.shutil.which", return_value=FAKE_UV_EXE),
-        patch.object(env, "run_command", side_effect=_fake_uv_build(env)) as run_command,
-    ):
-        wheel = compiler._build_wheel()
+    env = build_windows(app, monkeypatch).env
 
-    cmd = run_command.call_args.args[0]
+    (cmd,) = [c for c in fake_uv.commands() if "build" in c]
     assert "--no-sources" in cmd
-    assert wheel == env.dist_dir_path / "wsapp-0.2.0-py3-none-any.whl"
+    assert (env.dist_dir_path / "wsapp-0.2.0-py3-none-any.whl").exists()
     staged = env.src_compiled_dir_path
     text = (staged / "pyproject.toml").read_text()
     assert "tool.uv.sources" not in text
@@ -289,30 +294,31 @@ def test_build_wheel_stages_member_pyproject(tmp_workspace):
     assert (staged / "licenses" / "THIRD_PARTY.txt").exists()
 
 
-def test_staged_package_data_keeps_the_project_entries():
+def test_staged_package_data_keeps_the_project_entries(tmp_path, monkeypatch, fake_uv):
     """The project's package data is kept; the compiled extensions are added to "*"."""
-    text = _staged_package_data({"wsapp": ["templates/**/*"], "*": ["*.txt", "*.so"]})
-    data = tomllib.loads(text)["tool"]["setuptools"]["package-data"]
-    assert data == {"wsapp": ["templates/**/*"], "*": ["*.txt", "*.so", "*.pyd"]}
-    assert tomllib.loads(_staged_package_data({}))["tool"]["setuptools"]["package-data"] == {
-        "*": ["*.pyd", "*.so"]
-    }
+    staged = _staged_pyproject(
+        tmp_path / "x",
+        monkeypatch,
+        '[tool.setuptools.package-data]\nx = ["templates/**/*"]\n"*" = ["*.txt", "*.so"]\n',
+    )
+    data = tomllib.loads(staged)["tool"]["setuptools"]["package-data"]
+    assert data == {"x": ["templates/**/*"], "*": ["*.txt", "*.so", "*.pyd"]}
 
 
-def test_build_wheel_keeps_the_package_data(tmp_workspace):
+def test_staged_package_data_without_project_entries(tmp_path, monkeypatch, fake_uv):
+    """Without package data of its own, the staged project gets the compiled extensions."""
+    staged = _staged_pyproject(tmp_path / "x", monkeypatch)
+    assert tomllib.loads(staged)["tool"]["setuptools"]["package-data"] == {"*": ["*.pyd", "*.so"]}
+
+
+def test_build_wheel_keeps_the_package_data(tmp_workspace, monkeypatch, fake_uv):
     """The staged pyproject keeps the member's package data (templates, data files)."""
     app = tmp_workspace.app
+    _wheel_only(app)
     pyproject = app / "pyproject.toml"
     pyproject.write_text(pyproject.read_text() + PACKAGE_DATA_TOML)
-    env = WindowsBuildEnvironment(app)
-    compiler = Compiler(env)
-    compiler.run_cython()
 
-    with (
-        patch("scaldys_project.common.build.shutil.which", return_value=FAKE_UV_EXE),
-        patch.object(env, "run_command", side_effect=_fake_uv_build(env)),
-    ):
-        compiler._build_wheel()
+    env = build_windows(app, monkeypatch).env
 
     staged = tomllib.loads((env.src_compiled_dir_path / "pyproject.toml").read_text())
     assert staged["tool"]["setuptools"]["package-data"] == {
@@ -322,50 +328,24 @@ def test_build_wheel_keeps_the_package_data(tmp_workspace):
     }
 
 
-def _patch_dep_build(calls: list[Path]):
-    """Patch the per-member build steps; _build_wheel writes a fake wheel."""
-
-    def fake_build_wheel(self):
-        calls.append(self.env.project_path)
-        self.env.dist_dir_path.mkdir(parents=True, exist_ok=True)
-        wheel = (
-            self.env.dist_dir_path
-            / f"{self.env.project_package_name}-{self.env.version}-py3-none-any.whl"
-        )
-        wheel.write_bytes(b"")
-        return wheel
-
-    return (
-        patch.object(WindowsBuilder, "clean"),
-        patch.object(Compiler, "run_cython"),
-        patch.object(Compiler, "_build_wheel", autospec=True, side_effect=fake_build_wheel),
-    )
-
-
-def test_build_internal_deps_collects_and_caches(tmp_workspace):
+def test_build_internal_deps_collects_and_caches(tmp_workspace, fake_uv):
     """Internal wheels land in build/internal_wheels; each member is built once per run."""
-    calls: list[Path] = []
-    p1, p2, p3 = _patch_dep_build(calls)
-    with p1, p2, p3:
-        builder = WindowsBuilder(tmp_workspace.app)
-        wheels = builder.build_internal_deps()
-        WindowsBuilder(tmp_workspace.app).build_internal_deps()
+    builder = WindowsBuilder(tmp_workspace.app)
+    wheels = builder.build_internal_deps()
+    WindowsBuilder(tmp_workspace.app).build_internal_deps()
 
-    assert calls == [tmp_workspace.lib]
+    assert fake_uv.wheel_builds() == [tmp_workspace.lib]
     internal = tmp_workspace.app / "build" / "internal_wheels"
     assert wheels == [internal / "wslib-0.1.0-py3-none-any.whl"]
     assert wheels[0].exists()
     assert not (tmp_workspace.app / "dist").exists()
 
 
-def test_member_own_build_is_reused_by_app(tmp_workspace):
+def test_member_own_build_is_reused_by_app(tmp_workspace, fake_uv):
     """A library built as its own target earlier in the run is not rebuilt for the app."""
-    calls: list[Path] = []
-    p1, p2, p3 = _patch_dep_build(calls)
-    with p1, p2, p3:
-        WindowsBuilder(tmp_workspace.lib).compiler.build()  # the library's own build
-        WindowsBuilder(tmp_workspace.app).build_internal_deps()
-    assert calls == [tmp_workspace.lib]
+    WindowsBuilder(tmp_workspace.lib).compiler.build()  # the library's own build
+    WindowsBuilder(tmp_workspace.app).build_internal_deps()
+    assert fake_uv.wheel_builds() == [tmp_workspace.lib]
 
 
 def test_standalone_environment_has_no_member(tmp_path):

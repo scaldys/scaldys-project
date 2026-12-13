@@ -2,9 +2,11 @@
 
 import logging
 import os
+import re
 import shutil
 import subprocess
 import tomllib
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -132,6 +134,58 @@ def logged_commands(caplog: pytest.LogCaptureFixture) -> list[str]:
         for r in caplog.records
         if "Command:" in r.getMessage() and r.levelno == logging.INFO
     ]
+
+
+@dataclass
+class FakeUv:
+    """
+    A ``uv`` that runs nothing: the commands of every build environment are recorded.
+
+    A ``uv build`` writes the empty wheel it would have built into its ``--out-dir``.
+    """
+
+    #: The path ``shutil.which("uv")`` returns: a real (empty) file, so that it can be copied.
+    exe: str
+    #: ``(project path, command)`` of every command run, in order.
+    calls: list[tuple[Path, list[str]]] = field(default_factory=list)
+
+    def run_command(
+        self, env: Any, cmd: list[str], err_msg: str, cwd: Path | None = None
+    ) -> tuple[str, str]:
+        """Record *cmd* of *env*; a ``uv build`` writes its wheel."""
+        self.calls.append((env.project_path, list(cmd)))
+        if "build" in cmd and "--out-dir" in cmd:
+            out_dir = Path(cmd[cmd.index("--out-dir") + 1])
+            out_dir.mkdir(parents=True, exist_ok=True)
+            name = re.sub(r"[-_.]+", "_", env.project_name).lower()
+            (out_dir / f"{name}-{env.version}-py3-none-any.whl").write_bytes(b"")
+        return "", ""
+
+    def commands(self) -> list[list[str]]:
+        """Every command run, in order."""
+        return [cmd for _, cmd in self.calls]
+
+    def wheel_builds(self) -> list[Path]:
+        """The projects whose wheel was built, in order."""
+        return [path for path, cmd in self.calls if "build" in cmd and "--out-dir" in cmd]
+
+    def pip_install(self) -> list[str]:
+        """The last ``uv pip install`` command (the PythonRuntime install)."""
+        return [cmd for cmd in self.commands() if cmd[1:3] == ["pip", "install"]][-1]
+
+
+def build_windows(project: Path, monkeypatch: pytest.MonkeyPatch) -> WindowsBuilder:
+    """
+    Run ``WindowsBuilder(project).build_distribution()`` with its checks passing.
+
+    The compliance and pre-flight checks are replaced, as they look for the tools
+    installed on the host; every later step runs.
+    """
+    builder = WindowsBuilder(project)
+    monkeypatch.setattr(builder.env, "check_compliance", lambda **kwargs: None)
+    monkeypatch.setattr(builder.env, "pre_flight_checks", lambda **kwargs: None)
+    builder.build_distribution()
+    return builder
 
 
 # --- builds that need a compiler ------------------------------------------------------

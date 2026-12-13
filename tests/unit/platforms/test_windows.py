@@ -1,6 +1,7 @@
 """Unit tests of ``scaldys_project.platforms.windows``: environment, packager, builder."""
 
 import logging
+import shutil
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -11,10 +12,11 @@ from scaldys_project.common.build import Compiler
 from scaldys_project.platforms import windows as windows_platform
 from scaldys_project.platforms.windows import Packager, WindowsBuildEnvironment, WindowsBuilder
 from tests.helpers import (
-    FAKE_UV_EXE,
+    build_windows,
     declare_compiled_modules,
     pre_flight_arguments,
     stub_build_work,
+    write_file,
 )
 
 pytestmark = pytest.mark.unit
@@ -64,59 +66,53 @@ def test_windows_build_without_msvc_builds_nothing(tmp_workspace, monkeypatch):
     assert work.mock_calls == []
 
 
-def _install_cmd(run_command: MagicMock) -> list[str]:
-    """Return the command of the last ``run_command`` call (the package install step)."""
-    return run_command.call_args_list[-1].args[0]
+def _pyruntime_project(root: Path, app: str = "") -> Path:
+    """A standalone ``my-app`` 1.2.3 for Windows pyruntime with an offline installer."""
+    write_file(root / "pyproject.toml", '[project]\nname = "my-app"\nversion = "1.2.3"\n')
+    write_file(root / ".python-version", "3.13\n")
+    write_file(root / "src" / "my_app" / "__init__.py")
+    write_file(
+        root / "scaldys-project.toml",
+        f'[app]\ndeployment_mode = "wheel_only"\n{app}'
+        '[windows]\ndeployment_mode = "pyruntime"\nbundle_pyruntime = true\n',
+    )
+    return root
 
 
-def _mock_env(tmp_path: Path) -> MagicMock:
-    """Build a mocked WindowsBuildEnvironment rooted at *tmp_path*."""
-    (tmp_path / ".python-version").write_text("3.13\n")
-    env = MagicMock()
-    env.project_name = "my-app"
-    env.requirement = "my-app"  # with [app] bundle_extras: "my-app[a,b]"
-    env.python_version_file_path = tmp_path / ".python-version"
-    env.artifacts_dir_path = tmp_path / "artifacts"
-    env.pyruntime_dir_path = tmp_path / "artifacts" / "windows-x86_64" / "pyruntime"
-    env.dist_wheels_dir_path = tmp_path / "dist"
-    return env
-
-
-def test_build_pyruntime_installs_project_wheel(tmp_path):
+def test_build_pyruntime_installs_project_wheel(tmp_path, monkeypatch, fake_uv):
     """The install step installs the project's own package and pyyaml from dist/."""
-    env = _mock_env(tmp_path)
-    with patch("scaldys_project.platforms.windows.shutil.which", return_value=FAKE_UV_EXE):
-        Packager(env)._build_pyruntime()
+    builder = build_windows(_pyruntime_project(tmp_path / "my-app"), monkeypatch)
 
-    cmd = _install_cmd(env.run_command)
-    python_exe = tmp_path / "artifacts" / "windows-x86_64" / "pyruntime" / "Scripts" / "python.exe"
-    assert cmd[:3] == [FAKE_UV_EXE, "pip", "install"]
+    cmd = fake_uv.pip_install()
+    python_exe = builder.env.pyruntime_dir_path / "Scripts" / "python.exe"
+    assert cmd[:3] == [fake_uv.exe, "pip", "install"]
     assert cmd[cmd.index("--python") + 1] == str(python_exe)
-    assert cmd[cmd.index("--find-links") + 1] == str(tmp_path / "dist")
+    assert cmd[cmd.index("--find-links") + 1] == str(builder.env.dist_wheels_dir_path)
     assert cmd[-2:] == ["my-app", "pyyaml"]
     assert "softspin" not in cmd
 
 
-def test_build_pyruntime_installs_the_bundled_extras(tmp_path):
-    env = _mock_env(tmp_path)
-    env.requirement = "my-app[report,demos]"
-    with patch("scaldys_project.platforms.windows.shutil.which", return_value=FAKE_UV_EXE):
-        Packager(env)._build_pyruntime()
-    assert _install_cmd(env.run_command)[-2:] == ["my-app[report,demos]", "pyyaml"]
+def test_build_pyruntime_installs_the_bundled_extras(tmp_path, monkeypatch, fake_uv):
+    project = _pyruntime_project(tmp_path / "my-app", 'bundle_extras = ["report", "demos"]\n')
+    build_windows(project, monkeypatch)
+    assert fake_uv.pip_install()[-2:] == ["my-app[report,demos]", "pyyaml"]
 
 
-def test_build_pyruntime_without_uv_raises(tmp_path):
-    """A missing uv executable raises RuntimeError before any command runs."""
-    env = _mock_env(tmp_path)
-    with (
-        patch("scaldys_project.platforms.windows.shutil.which", return_value=None),
-        pytest.raises(RuntimeError, match="uv not found"),
-    ):
-        Packager(env)._build_pyruntime()
-    env.run_command.assert_not_called()
+def test_build_pyruntime_without_uv_raises(tmp_path, monkeypatch, fake_uv):
+    """uv gone when the PythonRuntime is pre-built: RuntimeError before any of its commands."""
+    project = _pyruntime_project(tmp_path / "my-app")
+    dist = project / "dist"
+    # uv builds the wheel, then is no longer on PATH.
+    monkeypatch.setattr(
+        shutil, "which", lambda name: None if any(dist.glob("*.whl")) else fake_uv.exe
+    )
+    with pytest.raises(RuntimeError, match="Cannot pre-build the PythonRuntime"):
+        build_windows(project, monkeypatch)
+    assert fake_uv.wheel_builds() == [project]
+    assert [cmd for cmd in fake_uv.commands() if "venv" in cmd or "python" in cmd[1:2]] == []
 
 
-def test_build_pyruntime_uses_name_from_pyproject(tmp_path):
+def test_build_pyruntime_uses_name_from_pyproject(tmp_path, monkeypatch, fake_uv):
     """The package name flows from pyproject.toml through the environment to uv."""
     (tmp_path / "pyproject.toml").write_text(
         '[project]\nname = "my-app"\nversion = "1.2.3"\n', encoding="utf-8"
@@ -126,29 +122,23 @@ def test_build_pyruntime_uses_name_from_pyproject(tmp_path):
         encoding="utf-8",
     )
     (tmp_path / ".python-version").write_text("3.13\n")
+    write_file(tmp_path / "src" / "my_app" / "__init__.py")
 
-    env = WindowsBuildEnvironment(tmp_path)
-    assert env.config.windows.bundle_pyruntime is True
+    builder = build_windows(tmp_path, monkeypatch)
+    assert builder.env.config.windows.bundle_pyruntime is True
 
-    with (
-        patch.object(env, "run_command", return_value=("", "")) as run_command,
-        patch("scaldys_project.platforms.windows.shutil.which", return_value=FAKE_UV_EXE),
-    ):
-        Packager(env)._build_pyruntime()
-
-    pyruntime_dir = env.project_path / "artifacts" / "windows-x86_64" / "pyruntime"
-    commands = [c.args[0] for c in run_command.call_args_list]
-    assert commands == [
-        [FAKE_UV_EXE, "python", "install", "3.13"],
-        [FAKE_UV_EXE, "venv", str(pyruntime_dir), "--python", "3.13"],
+    pyruntime_dir = tmp_path / "artifacts" / "windows-x86_64" / "pyruntime"
+    assert fake_uv.commands()[-3:] == [
+        [fake_uv.exe, "python", "install", "3.13"],
+        [fake_uv.exe, "venv", str(pyruntime_dir), "--python", "3.13"],
         [
-            FAKE_UV_EXE,
+            fake_uv.exe,
             "pip",
             "install",
             "--python",
             str(pyruntime_dir / "Scripts" / "python.exe"),
             "--find-links",
-            str(env.project_path / "dist"),
+            str(tmp_path / "dist"),
             "my-app",
             "pyyaml",
         ],
@@ -365,33 +355,41 @@ def test_pyinstaller_console_or_windowed(tmp_workspace, setting, flag, other):
     assert other not in cmd
 
 
-def test_distribution_steps_include_internal_deps_for_apps_only(tmp_workspace):
-    """Only non-wheel_only members with a closure get the internal-deps step."""
-    app_steps = [name for name, _ in WindowsBuilder(tmp_workspace.app)._distribution_steps()]
-    lib_steps = [name for name, _ in WindowsBuilder(tmp_workspace.lib)._distribution_steps()]
-    assert "Building internal dependencies" in app_steps
-    assert app_steps.index("Building internal dependencies") < app_steps.index(
-        "Building executable"
-    )
-    assert "Building internal dependencies" not in lib_steps
+def _record_steps(builder: WindowsBuilder, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Replace the public steps of a build by recorders; return the names they record."""
+    steps: list[str] = []
+
+    def recorder(name: str):
+        return lambda *args, **kwargs: steps.append(name)
+
+    monkeypatch.setattr(builder.env, "check_compliance", recorder("check_compliance"))
+    monkeypatch.setattr(builder.env, "pre_flight_checks", recorder("pre_flight_checks"))
+    for name in ("clean", "build_docs", "build_internal_deps", "build_exe", "build_installer"):
+        monkeypatch.setattr(builder, name, recorder(name))
+    return steps
 
 
-def test_pyruntime_offline_finds_internal_wheels(tmp_workspace):
+def test_distribution_steps_include_internal_deps_for_apps_only(tmp_workspace, monkeypatch):
+    """Only non-wheel_only members with a closure build their internal dependencies."""
+    app = WindowsBuilder(tmp_workspace.app)
+    app_steps = _record_steps(app, monkeypatch)
+    app.build_distribution()
+    lib = WindowsBuilder(tmp_workspace.lib)
+    lib_steps = _record_steps(lib, monkeypatch)
+    lib.build_distribution()
+    assert app_steps.index("build_internal_deps") < app_steps.index("build_exe")
+    assert "build_internal_deps" not in lib_steps
+
+
+def test_pyruntime_offline_finds_internal_wheels(tmp_workspace, monkeypatch, fake_uv):
     """The offline PythonRuntime install also looks in build/internal_wheels."""
     (tmp_workspace.app / "scaldys-project.toml").write_text(
         '[app]\ndeployment_mode = "wheel_only"\n[windows]\ndeployment_mode = "pyruntime"\nbundle_pyruntime = true\n'
     )
-    env = WindowsBuildEnvironment(tmp_workspace.app)
-    env.internal_wheels_dir_path.mkdir(parents=True)
-    (env.internal_wheels_dir_path / "wslib-0.1.0-py3-none-any.whl").write_bytes(b"")
+    env = build_windows(tmp_workspace.app, monkeypatch).env
 
-    with (
-        patch.object(env, "run_command", return_value=("", "")) as run_command,
-        patch("scaldys_project.platforms.windows.shutil.which", return_value=FAKE_UV_EXE),
-    ):
-        Packager(env)._build_pyruntime()
-
-    cmd = run_command.call_args_list[-1].args[0]
+    assert (env.internal_wheels_dir_path / "wslib-0.1.0-py3-none-any.whl").exists()
+    cmd = fake_uv.pip_install()
     links = [cmd[i + 1] for i, a in enumerate(cmd) if a == "--find-links"]
     assert links == [str(env.dist_dir_path), str(env.internal_wheels_dir_path)]
     assert cmd[-2:] == ["wsapp", "pyyaml"]
@@ -415,28 +413,18 @@ def test_pyruntime_stages_internal_wheels(tmp_workspace):
     assert staged == ["wsapp-0.2.0-py3-none-any.whl", "wslib-0.1.0-py3-none-any.whl"]
 
 
-def test_main_skips_docs_step_without_docs_dir(tmp_workspace):
+def test_main_skips_docs_step_without_docs_dir(tmp_workspace, monkeypatch):
     """build all on a member without docs/ has no documentation step."""
     builder = WindowsBuilder(tmp_workspace.lib)
-    with patch.object(builder, "_run_steps") as run_steps:
-        builder.main()
-    names = [name for name, _ in run_steps.call_args.args[0]]
-    assert "Building documentation" not in names
+    steps = _record_steps(builder, monkeypatch)
+    builder.main()
+    assert "build_docs" not in steps
 
 
-def test_mock_env_without_internal_wheels_unchanged(tmp_path):
-    """A MagicMock environment (as in older tests) gets no extra --find-links."""
-    (tmp_path / ".python-version").write_text("3.13\n")
-    env = MagicMock()
-    env.project_name = "my-app"
-    env.python_version_file_path = tmp_path / ".python-version"
-    env.artifacts_dir_path = tmp_path / "artifacts"
-    env.dist_wheels_dir_path = tmp_path / "dist"
-    env.internal_wheels_dir_path = tmp_path / "build" / "internal_wheels"
-    with patch("scaldys_project.platforms.windows.shutil.which", return_value=FAKE_UV_EXE):
-        Packager(env)._build_pyruntime()
-    cmd = env.run_command.call_args_list[-1].args[0]
-    assert cmd.count("--find-links") == 1
+def test_pyruntime_without_internal_wheels_has_one_find_links(tmp_path, monkeypatch, fake_uv):
+    """Outside a workspace the PythonRuntime install looks in dist/ only."""
+    build_windows(_pyruntime_project(tmp_path / "my-app"), monkeypatch)
+    assert fake_uv.pip_install().count("--find-links") == 1
 
 
 def test_member_without_config_file_uses_root(tmp_workspace):
@@ -471,49 +459,33 @@ def test_app_compliance_passes_when_installed(tmp_workspace):
         env.check_compliance(require_exe=True, require_installer=False)
 
 
-def test_build_distribution_step_order_for_app(tmp_workspace):
+def test_build_distribution_step_order_for_app(tmp_workspace, monkeypatch):
     """build windows on an app: clean, then internal deps, then the executable."""
     builder = WindowsBuilder(tmp_workspace.app)
-    with patch.object(builder, "_run_steps") as run_steps:
-        builder.build_distribution()
-    names = [name for name, _ in run_steps.call_args.args[0]]
-    assert names == [
-        "Checking project compliance",
-        "Pre-flight checks",
-        "Cleaning build directories",
-        "Building internal dependencies",
-        "Building executable",
-        "Building installer",
+    steps = _record_steps(builder, monkeypatch)
+    builder.build_distribution()
+    assert steps == [
+        "check_compliance",
+        "pre_flight_checks",
+        "clean",
+        "build_internal_deps",
+        "build_exe",
+        "build_installer",
     ]
 
 
-def test_main_step_order_with_docs(tmp_workspace):
+def test_main_step_order_with_docs(tmp_workspace, monkeypatch):
     """build all on an app with docs/: docs come before internal deps."""
     (tmp_workspace.app / "docs").mkdir()
     builder = WindowsBuilder(tmp_workspace.app)
-    with patch.object(builder, "_run_steps") as run_steps:
-        builder.main()
-    names = [name for name, _ in run_steps.call_args.args[0]]
-    assert names.index("Building documentation") < names.index("Building internal dependencies")
+    steps = _record_steps(builder, monkeypatch)
+    builder.main()
+    assert steps.index("build_docs") < steps.index("build_internal_deps")
 
 
-def test_internal_deps_rebuilt_when_cached_wheel_deleted(tmp_workspace):
+def test_internal_deps_rebuilt_when_cached_wheel_deleted(tmp_workspace, fake_uv):
     """A cached wheel that no longer exists is rebuilt."""
-    calls = []
-
-    def fake_build_wheel(self):
-        calls.append(self.env.project_path)
-        self.env.dist_dir_path.mkdir(parents=True, exist_ok=True)
-        wheel = self.env.dist_dir_path / "wslib-0.1.0-py3-none-any.whl"
-        wheel.write_bytes(b"")
-        return wheel
-
-    with (
-        patch.object(WindowsBuilder, "clean"),
-        patch.object(Compiler, "run_cython"),
-        patch.object(Compiler, "_build_wheel", autospec=True, side_effect=fake_build_wheel),
-    ):
-        WindowsBuilder(tmp_workspace.app).build_internal_deps()
-        (tmp_workspace.lib / "dist" / "wslib-0.1.0-py3-none-any.whl").unlink()
-        WindowsBuilder(tmp_workspace.app).build_internal_deps()
-    assert calls == [tmp_workspace.lib, tmp_workspace.lib]
+    WindowsBuilder(tmp_workspace.app).build_internal_deps()
+    (tmp_workspace.lib / "dist" / "wslib-0.1.0-py3-none-any.whl").unlink()
+    WindowsBuilder(tmp_workspace.app).build_internal_deps()
+    assert fake_uv.wheel_builds() == [tmp_workspace.lib, tmp_workspace.lib]
