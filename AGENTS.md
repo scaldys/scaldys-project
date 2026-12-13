@@ -27,7 +27,7 @@ Instructions for AI coding agents (and humans) working in this repository.
 | Python: lint | `uv run ruff check .` |
 | Python: format | `uv run ruff format .` |
 | Python: type check | `uv run pyright` |
-| Build the documentation (user guide) | `uv run sphinx-build -b html docs/manual/source build/manual/html` |
+| Build the documentation (user guide) | `uv run sphinx-build -W -b html docs/user_guide/source build/user_guide/html && uv run sphinx-build -W -b html docs/developer_guide/source build/developer_guide/html` |
 | **All checks (definition of done)** | `uv run ruff format --check . && uv run ruff check . && uv run pyright && uv run pytest` |
 
 ## Workflow and definition of done
@@ -166,7 +166,7 @@ Instructions for AI coding agents (and humans) working in this repository.
 | `CHANGELOG.md` | Keep a Changelog format; user-visible changes go under `## [Unreleased]`. |
 
 - Update the guide that matches the change in the same change, then build it without warnings:
-  `uv run sphinx-build -b html docs/manual/source build/manual/html` (adapt the guide name).
+  `uv run sphinx-build -W -b html docs/user_guide/source build/user_guide/html && uv run sphinx-build -W -b html docs/developer_guide/source build/developer_guide/html` (adapt the guide name).
 - Changes to architecture, module boundaries, persistence or public interfaces need a design
   document update or a new ADR in the same change (skills: `write-design-doc`, `write-adr`).
 - Design documents and ADRs are Markdown in every project (also with Sphinx) and are linked
