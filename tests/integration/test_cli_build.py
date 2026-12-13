@@ -1,6 +1,6 @@
 """The ``build`` command: platforms per host and --package / --all-packages."""
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from typer.testing import CliRunner
@@ -23,7 +23,7 @@ def test_build_linux_on_windows_uses_a_container(project):
 
 
 def test_build_linux_on_linux_is_native(project, monkeypatch):
-    monkeypatch.setattr(cmd_build, "_host", lambda: "linux")
+    monkeypatch.setattr(cmd_build, "host_platform", lambda: "linux")
     with patch.object(cmd_build, "LinuxBuilder") as builder:
         result = runner.invoke(app, ["build", "linux", "--arch", "x86_64"])
     assert result.exit_code == 0, result.output
@@ -44,14 +44,14 @@ def test_build_linux_rejects_an_unknown_architecture(project):
 
 
 def test_build_windows_needs_windows(project, monkeypatch):
-    monkeypatch.setattr(cmd_build, "_host", lambda: "linux")
+    monkeypatch.setattr(cmd_build, "host_platform", lambda: "linux")
     result = runner.invoke(app, ["build", "windows"])
     assert result.exit_code == 1
     assert "Windows only" in result.output
 
 
 def test_build_all_builds_the_host_platform(project, monkeypatch):
-    monkeypatch.setattr(cmd_build, "_host", lambda: "linux")
+    monkeypatch.setattr(cmd_build, "host_platform", lambda: "linux")
     with (
         patch.object(cmd_build, "LinuxBuilder") as linux,
         patch.object(cmd_build, "WindowsBuilder") as windows,
@@ -62,34 +62,38 @@ def test_build_all_builds_the_host_platform(project, monkeypatch):
     windows.assert_not_called()
 
 
+def _linux_builds(container: MagicMock, native: MagicMock) -> list[tuple[str, bool]]:
+    """``(arch, in a container)`` of every Linux build, containers first."""
+    return [(c.args[1], True) for c in container.call_args_list] + [
+        (c.kwargs["arch"], False) for c in native.call_args_list
+    ]
+
+
 def test_build_platforms_on_windows(project, monkeypatch):
-    calls: list[tuple] = []
-    monkeypatch.setattr(
-        cmd_build,
-        "_build_linux_one",
-        lambda path, arch, container, verbose: calls.append((arch, container)),
-    )
-    with patch.object(cmd_build, "WindowsBuilder") as windows:
+    with (
+        patch.object(cmd_build, "WindowsBuilder") as windows,
+        patch.object(cmd_build, "build_in_container") as container,
+        patch.object(cmd_build, "LinuxBuilder") as native,
+    ):
         result = runner.invoke(app, ["build", "platforms"])
     assert result.exit_code == 0, result.output
     windows.return_value.build_distribution.assert_called_once()
-    assert calls == [("x86_64", True), ("aarch64", True)]
+    assert _linux_builds(container, native) == [("x86_64", True), ("aarch64", True)]
 
 
 def test_build_platforms_on_linux_x86_64(project, monkeypatch):
-    monkeypatch.setattr(cmd_build, "_host", lambda: "linux")
+    monkeypatch.setattr(cmd_build, "host_platform", lambda: "linux")
     monkeypatch.setattr(cmd_build.platform, "machine", lambda: "x86_64")
-    calls: list[tuple] = []
-    monkeypatch.setattr(
-        cmd_build,
-        "_build_linux_one",
-        lambda path, arch, container, verbose: calls.append((arch, container)),
-    )
-    with patch.object(cmd_build, "WindowsBuilder") as windows:
+    with (
+        patch.object(cmd_build, "WindowsBuilder") as windows,
+        patch.object(cmd_build, "build_in_container") as container,
+        patch.object(cmd_build, "LinuxBuilder") as native,
+    ):
         result = runner.invoke(app, ["build", "platforms"])
     assert result.exit_code == 0, result.output
     windows.assert_not_called()
-    assert calls == [("x86_64", False), ("aarch64", True)]
+    native.return_value.build_distribution.assert_called_once()
+    assert _linux_builds(container, native) == [("aarch64", True), ("x86_64", False)]
 
 
 def test_build_all_package_selection_order(tmp_workspace, monkeypatch):

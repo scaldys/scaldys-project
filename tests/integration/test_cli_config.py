@@ -1,6 +1,7 @@
 """A scaldys-project.toml is required; 'config' shows it and 'config new' creates it."""
 
 import os
+import re
 import subprocess
 import sys
 import tomllib
@@ -8,11 +9,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-import typer
 from typer.testing import CliRunner
 
 from scaldys_project.cli.cli import app
-from scaldys_project.cli.commands import cmd_config, cmd_init
 from scaldys_project.common.config import (
     SOURCE_APP,
     SOURCE_DEFAULT,
@@ -22,7 +21,7 @@ from scaldys_project.common.config import (
     load_config,
 )
 from scaldys_project.common.workspace import WorkspaceError
-from tests.helpers import answer_lines, write_config
+from tests.helpers import answer_lines, init_answers, write_config
 
 pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("info_logs")]
 
@@ -103,11 +102,11 @@ def test_a_group_alone_shows_its_help(solo, group, caplog):
     assert "Usage" in _out(result, caplog)
 
 
-def test_init_runs_without_the_file(solo):
-    with patch.object(cmd_init, "_collect_params", side_effect=typer.Exit(0)) as collect:
-        result = runner.invoke(app, ["init"])
+def test_init_runs_without_the_file(solo, caplog):
+    result = runner.invoke(app, ["init"], input=init_answers("wheel_only", proceed=False))
     assert result.exit_code == 0, result.output
-    collect.assert_called_once()
+    assert NOT_FOUND not in _out(result, caplog)
+    assert "Aborted" in _out(result, caplog)
 
 
 def test_an_invalid_file_stops_with_what_is_wrong(solo, caplog):
@@ -378,5 +377,8 @@ def test_a_malformed_root_file_offers_no_mode(tmp_workspace, monkeypatch, caplog
 def test_config_names_a_project_with_a_malformed_pyproject(tmp_path, monkeypatch):
     (tmp_path / "pyproject.toml").write_text("[project\n", encoding="utf-8")
     write_config(tmp_path)
-    assert cmd_config._project_label(tmp_path) == tmp_path.name
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["config"])
+    assert result.exit_code == 0, result.output
+    assert re.search(rf"Project\s+.*{re.escape(tmp_path.name)}", result.output)
     assert not is_virtual_root(tmp_path)

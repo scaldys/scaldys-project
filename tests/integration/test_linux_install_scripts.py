@@ -90,11 +90,12 @@ def test_install_help_and_unknown_option(tmp_path):
 
 @pytest.mark.skipif(SH is None, reason="needs sh")
 @pytest.mark.parametrize("bundle", [False, True])
-def test_install_creates_the_pyruntime(tmp_path, monkeypatch, bundle):
+def test_install_creates_the_pyruntime(tmp_path, bundle, fake_uv):
     env = LinuxBuildEnvironment(make_pyruntime_app(tmp_path / "a", bundle=bundle), arch="x86_64")
-    monkeypatch.setattr(LinuxPackager, "_download_dependencies", lambda self, wheels: None)
     packager = LinuxPackager(env)
     root = packager.stage()
+    # An offline archive downloads the dependency wheels when it is staged.
+    assert any("download" in cmd for cmd in fake_uv.commands()) is bundle
     write_file(root / "bin" / "uv", FAKE_UV_SCRIPT)
     out = tmp_path / "unpacked"
     with tarfile.open(packager.archive(root)) as tar:

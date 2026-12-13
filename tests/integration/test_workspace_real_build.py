@@ -2,6 +2,7 @@
 
 import shutil
 import zipfile
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -9,9 +10,22 @@ from typer.testing import CliRunner
 
 from scaldys_project.cli.cli import app
 from scaldys_project.platforms.windows import WindowsBuilder
-from tests.helpers import PACKAGE_DATA_TOML, make_member
+from tests.helpers import PACKAGE_DATA_TOML, make_member, write_file
 
 pytestmark = [pytest.mark.integration, pytest.mark.slow]
+
+
+def _build_the_wheel(member: Path) -> Path:
+    """
+    Build the wheel of a workspace *member* alone, and return it.
+
+    The member is made wheel_only, so that its build is the Cython staging and the
+    wheel, without PyInstaller.
+    """
+    write_file(member / "scaldys-project.toml", '[app]\ndeployment_mode = "wheel_only"\n')
+    WindowsBuilder(member).compiler.build()
+    (wheel,) = (member / "dist").glob("*.whl")
+    return wheel
 
 
 @pytest.mark.slow
@@ -27,9 +41,7 @@ def test_real_uv_build_of_workspace_members(tmp_workspace):
     )
     with patch("importlib.metadata.distribution"):
         wheels = WindowsBuilder(tmp_workspace.app).build_internal_deps()
-        app = WindowsBuilder(tmp_workspace.app)
-        app.compiler.run_cython()
-        app_wheel = app.compiler._build_wheel()
+        app_wheel = _build_the_wheel(tmp_workspace.app)
 
     assert [w.name for w in wheels] == ["wslib-0.1.0-py3-none-any.whl"]
     with zipfile.ZipFile(app_wheel) as zf:
@@ -54,9 +66,7 @@ def test_real_uv_build_keeps_the_package_data(tmp_workspace):
     (src / "golden" / "__init__.py").write_text("")
     (src / "golden" / "configs" / "a.json").write_text("{}\n")
     with patch("importlib.metadata.distribution"):
-        builder = WindowsBuilder(app)
-        builder.compiler.run_cython()
-        wheel = builder.compiler._build_wheel()
+        wheel = _build_the_wheel(app)
 
     with zipfile.ZipFile(wheel) as zf:
         names = set(zf.namelist())

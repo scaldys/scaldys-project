@@ -26,7 +26,7 @@ def build_all(
     all_packages: AllPackagesOption = False,
 ) -> None:
     """Full build: documentation + the distribution of the host platform."""
-    host = _host()
+    host = host_platform()
 
     def action(path: Path) -> None:
         if host == "windows":
@@ -71,14 +71,9 @@ def build_windows(
     run_for_targets(resolve_targets_or_exit(packages, all_packages), action, title="Build windows")
 
 
-def _host() -> str:
-    """The host platform (a function, so that tests can pretend another host)."""
-    return host_platform()
-
-
 def _require_host(platform: str, command: str) -> None:
     """Exit with a clear message when the host is not *platform*."""
-    host = _host()
+    host = host_platform()
     if host != platform:
         console.print(
             f"[bold red]'{command}' runs on {platform.capitalize()} only; "
@@ -125,7 +120,7 @@ def build_linux(
     target_arch = normalize_arch(arch or platform.machine())
     if target_arch not in LINUX_ARCHITECTURES:
         raise typer.BadParameter(f"--arch must be x86_64 or aarch64, got {target_arch!r}.")
-    in_container = container if container is not None else _host() != "linux"
+    in_container = container if container is not None else host_platform() != "linux"
 
     def action(path: Path) -> None:
         _build_linux_one(path, target_arch, in_container, verbose)
@@ -148,7 +143,7 @@ def build_platforms(
     architectures of [linux] architectures (natively for the host's, in containers
     for the others).
     """
-    host = _host()
+    host = host_platform()
     host_arch = normalize_arch(platform.machine())
 
     def action(path: Path) -> None:

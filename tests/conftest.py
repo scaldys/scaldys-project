@@ -1,22 +1,24 @@
 """Shared fixtures for the scaldys-project test suite."""
 
 import logging
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
+from scaldys_project.common.base import BaseBuildEnvironment
 from scaldys_project.common.build import reset_built_wheels
-from tests.helpers import make_member, write_file
+from tests.helpers import FakeUv, make_member, write_file
 
 
 @pytest.fixture(autouse=True)
 def _windows_host(monkeypatch):
     """The CLI tests act as on a Windows host, whatever OS runs them; a test
-    of another host patches ``cmd_build._host`` itself."""
+    of another host patches ``cmd_build.host_platform`` itself."""
     from scaldys_project.cli.commands import cmd_build
 
-    monkeypatch.setattr(cmd_build, "_host", lambda: "windows")
+    monkeypatch.setattr(cmd_build, "host_platform", lambda: "windows")
 
 
 @pytest.fixture(autouse=True)
@@ -68,3 +70,24 @@ def tmp_workspace(tmp_path: Path) -> SimpleNamespace:
 def info_logs(caplog: pytest.LogCaptureFixture) -> None:
     """Capture log records from INFO up, for tests that check what a command logs."""
     caplog.set_level(logging.INFO)
+
+
+@pytest.fixture
+def fake_uv(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeUv:
+    """
+    A fake ``uv`` that records the commands of every build environment.
+
+    ``shutil.which`` is patched so that only ``uv`` is found, as the fake; every other
+    tool (Inno Setup, PyInstaller, ...) is not found. ``run_command`` of every
+    environment records its command instead of running it (see `FakeUv`).
+    """
+    uv = FakeUv(exe=str(write_file(tmp_path / "fake-bin" / "uv.exe")))
+    monkeypatch.setattr(shutil, "which", lambda name: uv.exe if name == "uv" else None)
+
+    def run_command(
+        env: BaseBuildEnvironment, cmd: list[str], err_msg: str, cwd: Path | None = None
+    ) -> tuple[str, str]:
+        return uv.run_command(env, cmd, err_msg, cwd)
+
+    monkeypatch.setattr(BaseBuildEnvironment, "run_command", run_command)
+    return uv

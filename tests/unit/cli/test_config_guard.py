@@ -6,7 +6,7 @@ import pytest
 import typer
 
 from scaldys_project.cli.cli import app
-from scaldys_project.cli.config_guard import _selection, needs_config
+from scaldys_project.cli.config_guard import config_targets, needs_config
 
 pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("info_logs")]
 
@@ -24,9 +24,29 @@ def test_needs_config():
     assert not needs_config(group, ctx, [])
 
 
-def test_selection_reads_the_package_options():
-    assert _selection(["build", "all", "-p", "a", "--package", "b", "--package=c", "-pd"]) == (
-        ["a", "b", "c", "d"],
-        False,
-    )
-    assert _selection(["clean", "all", "--all-packages"]) == ([], True)
+@pytest.mark.parametrize(
+    "selection",
+    [
+        ["-p", "wsapp", "--package", "wslib"],
+        ["--package=wsapp", "-pwslib"],
+    ],
+    ids=["separate values", "attached values"],
+)
+def test_config_targets_reads_the_package_options(tmp_workspace, monkeypatch, selection):
+    """Every spelling of --package selects the member, libraries first."""
+    monkeypatch.chdir(tmp_workspace.root)
+    targets = config_targets(["build", "all", *selection])
+    assert targets == [tmp_workspace.lib, tmp_workspace.app]
+
+
+def test_config_targets_reads_all_packages(tmp_workspace, monkeypatch):
+    monkeypatch.chdir(tmp_workspace.root)
+    assert config_targets(["clean", "all", "--all-packages"]) == [
+        tmp_workspace.lib,
+        tmp_workspace.app,
+    ]
+
+
+def test_config_targets_without_a_selection_is_the_project_here(tmp_workspace, monkeypatch):
+    monkeypatch.chdir(tmp_workspace.lib / "src")
+    assert config_targets(["check"]) == [tmp_workspace.lib]

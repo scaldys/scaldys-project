@@ -1,6 +1,5 @@
 """Unit tests of ``scaldys_project.common.build``: the build environment and the shared pipeline."""
 
-import logging
 import tomllib
 from pathlib import Path
 from types import SimpleNamespace
@@ -8,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from scaldys_project.common import build
+from scaldys_project.common.base import BaseBuildEnvironment
 from scaldys_project.common.build import (
     BuildEnvironment,
     Compiler,
@@ -17,6 +17,7 @@ from scaldys_project.platforms.windows import WindowsBuildEnvironment, WindowsBu
 from tests.helpers import (
     PACKAGE_DATA_TOML,
     build_windows,
+    compliance_issues,
     declare_compiled_modules,
     write_config,
     write_file,
@@ -72,7 +73,7 @@ def test_the_cython_command_uses_msvc_on_windows_only(tmp_path, monkeypatch):
     assert "--compiler=msvc" not in compiler.cython_command()
 
 
-def test_bundle_extras_in_the_environment(ws):
+def test_bundle_extras_in_the_environment(ws, caplog):
     app = ws / "packages" / "app"
     write_file(
         app / "scaldys-project.toml",
@@ -84,26 +85,26 @@ def test_bundle_extras_in_the_environment(ws):
         ["store", "report", "core"],
     )
     assert env.requirement == "app[rotating]"
-    assert env._check_internal_constraints() == []
+    assert compliance_issues(WindowsBuildEnvironment(app), caplog) == []
     linux = LinuxBuildEnvironment(app, arch="x86_64")
     assert linux.script_values()["REQUIREMENT"] == "app[rotating]==1.0.0"
 
 
-def test_an_unknown_bundled_extra_is_a_compliance_issue(ws):
+def test_an_unknown_bundled_extra_is_a_compliance_issue(ws, caplog):
     app = ws / "packages" / "app"
     write_config(app, '[app]\nbundle_extras = ["nope"]\n')
-    issues = BuildEnvironment(app)._check_internal_constraints()
+    issues = compliance_issues(WindowsBuildEnvironment(app), caplog)
     assert any("bundle_extras names 'nope'" in i for i in issues)
 
 
-def test_a_bundled_extra_constraint_is_checked(ws):
+def test_a_bundled_extra_constraint_is_checked(ws, caplog):
     app = ws / "packages" / "app"
     text = (
         (app / "pyproject.toml").read_text().replace('viz = ["viz==1.0.0"]', 'viz = ["viz==2.0.0"]')
     )
     write_file(app / "pyproject.toml", text)
     write_config(app, '[app]\nbundle_extras = ["viz"]\n')
-    issues = BuildEnvironment(app)._check_internal_constraints()
+    issues = compliance_issues(WindowsBuildEnvironment(app), caplog)
     assert any("viz==2.0.0" in i for i in issues)
 
 
@@ -160,18 +161,18 @@ def test_standalone_environment_unchanged(tmp_path):
     assert env.internal_closure() == []
 
 
-def test_internal_constraint_met(tmp_workspace):
+def test_internal_constraint_met(tmp_workspace, caplog):
     """wslib>=0.1 is satisfied by wslib 0.1.0."""
     env = WindowsBuildEnvironment(tmp_workspace.app)
-    assert env._check_internal_constraints() == []
+    assert compliance_issues(env, caplog) == []
 
 
-def test_internal_constraint_not_met(tmp_workspace):
+def test_internal_constraint_not_met(tmp_workspace, caplog):
     """A constraint the dependency's current version does not meet is an issue."""
     pyproject = tmp_workspace.app / "pyproject.toml"
     pyproject.write_text(pyproject.read_text().replace("wslib>=0.1", "wslib>=1.0"))
     env = WindowsBuildEnvironment(tmp_workspace.app)
-    issues = env._check_internal_constraints()
+    issues = compliance_issues(env, caplog)
     assert len(issues) == 1
     assert "wslib>=1.0" in issues[0]
     assert "0.1.0" in issues[0]
@@ -182,8 +183,7 @@ def test_internal_constraint_missing_warns(tmp_workspace, caplog):
     pyproject = tmp_workspace.app / "pyproject.toml"
     pyproject.write_text(pyproject.read_text().replace('"wslib>=0.1"', '"wslib"'))
     env = WindowsBuildEnvironment(tmp_workspace.app)
-    with caplog.at_level(logging.WARNING):
-        assert env._check_internal_constraints() == []
+    assert compliance_issues(env, caplog) == []
     assert any("no version" in r.message for r in caplog.records)
 
 
@@ -357,24 +357,47 @@ def test_standalone_environment_has_no_member(tmp_path):
 
 def test_license_files_legacy_table(tmp_workspace):
     """license = { file = ... } is staged as well as license-files globs."""
-    (tmp_workspace.lib / "COPYING.txt").write_text("legal\n")
-    env = WindowsBuildEnvironment(tmp_workspace.lib)
-    files = Compiler(env)._license_files({"license": {"file": "COPYING.txt"}})
-    assert files == [tmp_workspace.lib / "COPYING.txt"]
-    assert Compiler(env)._license_files({"license-files": ["NOPE*"]}) == []
+    lib = tmp_workspace.lib
+    (lib / "COPYING.txt").write_text("legal\n")
+    pyproject = lib / "pyproject.toml"
+    text = pyproject.read_text()
+    pyproject.write_text(
+        text.replace("dependencies = [", 'license = { file = "COPYING.txt" }\ndependencies = [')
+    )
+    compiler = Compiler(WindowsBuildEnvironment(lib))
+    assert compiler.license_files() == [lib / "COPYING.txt"]
+    pyproject.write_text(
+        text.replace("dependencies = [", 'license-files = ["NOPE*"]\ndependencies = [')
+    )
+    assert compiler.license_files() == []
 
 
-def test_find_wheel_normalises_name_and_version(tmp_path):
-    """_find_wheel matches the PEP 427 file name of a dotted/hyphenated project."""
-    (tmp_path / "pyproject.toml").write_text('[project]\nname = "My.Pkg-Name"\nversion = "1.0"\n')
-    write_config(tmp_path)
-    env = WindowsBuildEnvironment(tmp_path)
-    out = tmp_path / "dist"
-    out.mkdir()
-    (out / "other-1.0-py3-none-any.whl").write_bytes(b"")
-    wheel = out / "my_pkg_name-1.0-cp313-cp313-win_amd64.whl"
-    wheel.write_bytes(b"")
-    assert Compiler(env)._find_wheel(out) == wheel
-    wheel.unlink()
+def _dotted_project(root: Path) -> Path:
+    """A wheel_only project whose name, ``My.Pkg-Name``, its wheel file normalises."""
+    write_file(root / "pyproject.toml", '[project]\nname = "My.Pkg-Name"\nversion = "1.0"\n')
+    write_file(root / ".python-version", "3.13\n")
+    write_file(root / "src" / "My.Pkg_Name" / "__init__.py")
+    write_config(root, '[app]\ndeployment_mode = "wheel_only"\n')
+    return root
+
+
+def test_the_wheel_of_a_dotted_hyphenated_name_is_found(tmp_path, monkeypatch, fake_uv):
+    """The build finds the PEP 427 file name uv writes for a dotted/hyphenated project."""
+    project = _dotted_project(tmp_path / "pkg")
+    build_windows(project, monkeypatch)
+    assert [w.name for w in (project / "dist").glob("*.whl")] == [
+        "my_pkg_name-1.0-py3-none-any.whl"
+    ]
+
+
+def test_a_build_without_the_project_wheel_fails(tmp_path, monkeypatch, fake_uv):
+    """A wheel of another project in dist/ is not taken for the project's own."""
+    project = _dotted_project(tmp_path / "pkg")
+
+    def build_another_wheel(env, cmd, err_msg, cwd=None):
+        write_file(project / "dist" / "other-1.0-py3-none-any.whl")
+        return "", ""
+
+    monkeypatch.setattr(BaseBuildEnvironment, "run_command", build_another_wheel)
     with pytest.raises(RuntimeError, match="No wheel"):
-        Compiler(env)._find_wheel(out)
+        build_windows(project, monkeypatch)

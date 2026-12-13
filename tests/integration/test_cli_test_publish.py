@@ -6,7 +6,7 @@ import pytest
 from typer.testing import CliRunner
 
 from scaldys_project.cli.cli import app
-from tests.helpers import make_member, write_config
+from tests.helpers import make_member, write_config, write_file
 
 pytestmark = pytest.mark.integration
 
@@ -43,9 +43,12 @@ def test_publish_outside_workspace(tmp_path, monkeypatch):
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "solo"\nversion = "1"\n')
     write_config(tmp_path)
     monkeypatch.chdir(tmp_path)
-    with patch("scaldys_project.cli.commands.cmd_publish._publish_one") as publish_one:
+    wheel = write_file(tmp_path / "dist" / "solo-1-cp313-cp313-win_amd64.whl")
+    with patch("scaldys_project.cli.commands.cmd_publish.subprocess.run") as run:
+        run.return_value.returncode = 0
         assert runner.invoke(app, ["publish"]).exit_code == 0
-    assert publish_one.call_args.args == (tmp_path, False)
+    assert run.call_args.args[0] == ["uv", "publish", str(wheel)]
+    assert run.call_args.kwargs["cwd"] == tmp_path
 
 
 def test_test_per_member_and_virtual_root(tmp_workspace, monkeypatch):
@@ -77,9 +80,12 @@ def test_publish_skips_private_members(tmp_workspace, monkeypatch):
         mode="pyinstaller",
         extra_project='classifiers = ["Private :: Do Not Upload"]\n',
     )
+    for member in ("wslib", "wsapp", "wsprivate"):
+        write_file(tmp_workspace.root / "packages" / member / "dist" / f"{member}-1-cp313-none.whl")
     monkeypatch.chdir(tmp_workspace.root)
-    with patch("scaldys_project.cli.commands.cmd_publish._publish_one") as publish_one:
+    with patch("scaldys_project.cli.commands.cmd_publish.subprocess.run") as run:
+        run.return_value.returncode = 0
         result = runner.invoke(app, ["publish", "--all-packages"])
     assert result.exit_code == 0, result.output
-    published = [c.args[0] for c in publish_one.call_args_list]
+    published = [c.kwargs["cwd"] for c in run.call_args_list]
     assert published == [tmp_workspace.lib, tmp_workspace.app]

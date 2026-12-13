@@ -75,7 +75,7 @@ Fixtures and helpers:
   ``tmp_workspace``, a virtual workspace with a library and an app member, and
   ``info_logs``, which captures log records from INFO up.  A sub-folder's
   ``conftest.py`` holds the fixtures only its tests use.
-- ``fake_uv`` (in ``tests/unit/conftest.py``) patches ``shutil.which`` so that
+- ``fake_uv`` (in ``tests/conftest.py``) patches ``shutil.which`` so that
   only a fake ``uv`` is found (every other tool is not), and records the
   commands of every build environment instead of running them; with
   ``build_windows(project, monkeypatch)`` of ``tests/helpers.py`` a unit test

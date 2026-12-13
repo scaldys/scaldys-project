@@ -130,19 +130,29 @@ def test_run_for_targets_summary_and_failure(tmp_path):
     assert cells[2] == ["[green]ok[/green]", "[red]failed[/red]", "[dim]not run[/dim]"]
 
 
-def test_project_version_fallbacks(tmp_path):
+def test_the_summary_shows_no_version_it_cannot_read(tmp_path):
     """Version is '-' without pyproject.toml, with a dynamic version, or invalid TOML."""
-    from scaldys_project.cli.utils import _project_version
+    texts = {
+        "none": None,
+        "dynamic": '[project]\nname = "x"\ndynamic = ["version"]\n',
+        "invalid": "not = [valid",
+        "static": '[project]\nname = "x"\nversion = "2.0"\n',
+    }
+    targets = []
+    for name, text in texts.items():
+        path = tmp_path / name
+        path.mkdir()
+        if text is not None:
+            (path / "pyproject.toml").write_text(text)
+        targets.append(path)
 
-    assert _project_version(tmp_path) == "-"
-    (tmp_path / "pyproject.toml").write_text('[project]\nname = "x"\ndynamic = ["version"]\n')
-    write_config(tmp_path)
-    assert _project_version(tmp_path) == "-"
-    (tmp_path / "pyproject.toml").write_text("not = [valid")
-    assert _project_version(tmp_path) == "-"
-    (tmp_path / "pyproject.toml").write_text('[project]\nname = "x"\nversion = "2.0"\n')
-    write_config(tmp_path)
-    assert _project_version(tmp_path) == "2.0"
+    with patch("scaldys_project.cli.utils.console.print") as printed:
+        run_for_targets(targets, lambda path: None, title="Build")
+
+    table = printed.call_args_list[-1].args[0]
+    cells = [list(col.cells) for col in table.columns]
+    assert cells[0] == list(texts)
+    assert cells[1] == ["-", "-", "-", "2.0"]
 
 
 def test_run_for_targets_single_target_failure_still_summarises(tmp_path):

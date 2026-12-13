@@ -9,13 +9,13 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
 from scaldys_project.common.base import BaseBuildEnvironment
 from scaldys_project.platforms.linux import LinuxBuildEnvironment, LinuxBuilder
-from scaldys_project.platforms.windows import WindowsBuilder
+from scaldys_project.platforms.windows import WindowsBuildEnvironment, WindowsBuilder
 
 #: The deployment_mode a test configuration gets when it sets none.
 DEFAULT_TEST_MODE = "wheel_only"
@@ -112,6 +112,44 @@ def answer_lines(*lines: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+def make_template(root: Path, config: str | None = None) -> Path:
+    """
+    A minimal scaldys-template in *root*, for ``init --local``.
+
+    Its ``scaldys-project.toml`` is *config*, by default one that sets the mode in
+    ``[windows]`` only; ``None`` leaves the file out.
+    """
+    write_file(root / "src" / "scaldys_template" / "__init__.py")
+    write_file(root / "pyproject.toml", '[project]\nname = "scaldys-template"\nversion = "0.9.0"\n')
+    write_file(
+        root / "scaldys-project.toml",
+        '[windows]\nscript_dir = "packaging/windows"\ndeployment_mode = "pyinstaller"\n'
+        if config is None
+        else config,
+    )
+    return root
+
+
+def init_answers(mode: str, *, git: bool = False, sync: bool = False, proceed: bool = True) -> str:
+    """The answers ``init`` reads for a project ``demo-app`` in *mode*, then *proceed*."""
+    return answer_lines(
+        "demo-app",  # project name
+        "",  # package name
+        "",  # slug
+        "",  # organisation
+        "",  # author
+        "",  # email
+        "",  # description
+        "",  # version
+        "",  # GitHub
+        mode,
+        "",  # target directory
+        "y" if git else "n",
+        "y" if sync else "n",
+        "y" if proceed else "n",
+    )
+
+
 # --- mocked builders and commands ----------------------------------------------------
 
 #: A ``uv`` executable that ``shutil.which`` is made to return on Windows.
@@ -187,6 +225,26 @@ def build_windows(project: Path, monkeypatch: pytest.MonkeyPatch) -> WindowsBuil
     monkeypatch.setattr(builder.env, "pre_flight_checks", lambda **kwargs: None)
     builder.build_distribution()
     return builder
+
+
+def compliance_issues(env: WindowsBuildEnvironment, caplog: pytest.LogCaptureFixture) -> list[str]:
+    """
+    Run ``env.check_compliance(require_exe=True)``; return the issues it reports.
+
+    Every package counts as installed in the virtual environment, as after ``uv sync``.
+    """
+    caplog.clear()
+    with patch("importlib.metadata.distribution"), caplog.at_level(logging.INFO):
+        try:
+            env.check_compliance(require_exe=True)
+        except SystemExit:
+            pass
+    marker = "\u2717[/red] "
+    return [
+        message.split(marker, 1)[1]
+        for message in (r.getMessage() for r in caplog.records)
+        if marker in message
+    ]
 
 
 # --- builds that need a compiler ------------------------------------------------------
