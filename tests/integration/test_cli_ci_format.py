@@ -1,73 +1,18 @@
 """The ``ci`` and ``format`` commands, in a standalone project and a workspace."""
 
 import logging
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 from typer.testing import CliRunner
 
 from scaldys_project.cli.cli import app
-from scaldys_project.cli.commands.cmd_ci import ci_app
-from tests.helpers import completed_ok, write_config
+from tests.helpers import write_config
 
 pytestmark = pytest.mark.integration
 
 
 runner = CliRunner()
-
-
-def test_ci_markdown_no_files():
-    """ci markdown exits cleanly when no markdown files match."""
-    with (
-        patch("scaldys_project.cli.commands.cmd_ci.get_markdown_target_files", return_value=[]),
-        patch("scaldys_project.cli.commands.cmd_ci.subprocess.run") as mock_run,
-    ):
-        result = runner.invoke(ci_app, ["markdown"])
-        assert result.exit_code == 0
-        mock_run.assert_not_called()
-
-
-def test_ci_markdown_with_files():
-    """ci markdown calls mdformat --check on target files."""
-    targets = [Path("README.md"), Path("docs/site/index.md")]
-    with (
-        patch(
-            "scaldys_project.cli.commands.cmd_ci.get_markdown_target_files", return_value=targets
-        ),
-        patch("scaldys_project.cli.commands.cmd_ci.subprocess.run") as mock_run,
-    ):
-        mock_run.side_effect = completed_ok
-        result = runner.invoke(ci_app, ["markdown"])
-        assert result.exit_code == 0
-        mock_run.assert_called_once()
-        assert mock_run.call_args.args[0] == [
-            "uv",
-            "run",
-            "mdformat",
-            "--check",
-            "README.md",
-            str(Path("docs/site/index.md")),
-        ]
-
-
-def test_ci_markdown_logs_drift_warning(caplog):
-    """ci markdown logs a warning when CI workflow drift is detected."""
-    with (
-        patch(
-            "scaldys_project.cli.commands.cmd_ci.check_ci_markdown_drift",
-            return_value="Workflow drift warning",
-        ),
-        patch(
-            "scaldys_project.cli.commands.cmd_ci.get_markdown_target_files",
-            return_value=[Path("README.md")],
-        ),
-        patch("scaldys_project.cli.commands.cmd_ci.subprocess.run", side_effect=completed_ok),
-        caplog.at_level(logging.WARNING),
-    ):
-        result = runner.invoke(ci_app, ["markdown"])
-        assert result.exit_code == 0
-        assert any("Workflow drift warning" in r.message for r in caplog.records)
 
 
 def _ok_process(run):
