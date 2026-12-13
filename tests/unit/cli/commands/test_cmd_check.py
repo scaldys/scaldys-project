@@ -51,25 +51,36 @@ def test_check_requires_an_installer_script_for_an_app(
     assert "Project is compliant" in caplog.text
 
 
-@pytest.mark.parametrize(
-    ("linux", "checked"),
-    [
-        ('[linux]\ndeployment_mode = "wheel_only"\n', None),
-        ('[linux]\ndeployment_mode = "pyinstaller"\narchitectures = ["aarch64"]\n', "aarch64"),
-    ],
-    ids=["linux wheel_only", "linux pyinstaller"],
-)
-def test_check_covers_linux_when_the_project_packages_for_it(tmp_path, monkeypatch, linux, checked):
-    path = make_configured_project(tmp_path / "demo-app", linux)
-    monkeypatch.chdir(path)
-    _windows_builder(monkeypatch, "wheel_only")
+def _linux_environment(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    """Replace the Linux build environment by a mock; return the class."""
     linux_env = MagicMock()
     monkeypatch.setattr(cmd_check, "LinuxBuildEnvironment", linux_env)
+    return linux_env
+
+
+def test_check_covers_linux_when_the_project_packages_for_it(tmp_path, monkeypatch):
+    path = make_configured_project(
+        tmp_path / "demo-app",
+        '[linux]\ndeployment_mode = "pyinstaller"\narchitectures = ["aarch64"]\n',
+    )
+    monkeypatch.chdir(path)
+    _windows_builder(monkeypatch, "wheel_only")
+    linux_env = _linux_environment(monkeypatch)
 
     _check()
 
-    if checked is None:
-        linux_env.assert_not_called()
-    else:
-        linux_env.assert_called_once_with(path, False, arch=checked)
-        linux_env.return_value.check_compliance.assert_called_once_with(require_exe=True)
+    linux_env.assert_called_once_with(path, False, arch="aarch64")
+    linux_env.return_value.check_compliance.assert_called_once_with(require_exe=True)
+
+
+def test_check_skips_linux_for_a_wheel_only_linux_build(tmp_path, monkeypatch):
+    path = make_configured_project(
+        tmp_path / "demo-app", '[linux]\ndeployment_mode = "wheel_only"\n'
+    )
+    monkeypatch.chdir(path)
+    _windows_builder(monkeypatch, "pyinstaller")
+    linux_env = _linux_environment(monkeypatch)
+
+    _check()
+
+    linux_env.assert_not_called()

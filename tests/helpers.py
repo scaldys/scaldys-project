@@ -137,6 +137,7 @@ def init_answers(
     sync: bool = False,
     proceed: bool = True,
     name: str = "demo-app",
+    organization: str = "",
     author: str = "",
     description: str = "",
     version: str = "",
@@ -152,7 +153,7 @@ def init_answers(
         name,
         "",  # package name
         "",  # slug
-        "",  # organisation
+        organization,
         author,
         "",  # email
         description,

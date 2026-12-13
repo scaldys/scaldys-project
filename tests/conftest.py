@@ -9,7 +9,7 @@ import pytest
 
 from scaldys_project.common.base import BaseBuildEnvironment
 from scaldys_project.common.build import reset_built_wheels
-from tests.helpers import FakeUv, make_member, write_file
+from tests.helpers import FakeUv, make_configured_project, make_member, write_file
 
 
 @pytest.fixture(autouse=True)
@@ -91,3 +91,13 @@ def fake_uv(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeUv:
 
     monkeypatch.setattr(BaseBuildEnvironment, "run_command", run_command)
     return uv
+
+
+@pytest.fixture
+def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A standalone demo-app for x86_64 and aarch64, at the cwd."""
+    path = make_configured_project(
+        tmp_path / "demo-app", '[linux]\narchitectures = ["x86_64", "aarch64"]\n'
+    )
+    monkeypatch.chdir(path)
+    return path

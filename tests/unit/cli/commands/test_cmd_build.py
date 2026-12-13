@@ -43,7 +43,7 @@ def _linux_builds(builders: SimpleNamespace) -> list[tuple[str, bool]]:
     ids=["windows", "linux"],
 )
 def test_build_all_runs_the_full_build_of_the_host(
-    demo_app, monkeypatch, builders, host, used, unused
+    project, monkeypatch, builders, host, used, unused
 ):
     _host(monkeypatch, host)
 
@@ -53,14 +53,14 @@ def test_build_all_runs_the_full_build_of_the_host(
     getattr(builders, unused).assert_not_called()
 
 
-def test_build_all_rejects_a_host_without_a_build(demo_app, monkeypatch, builders):
+def test_build_all_rejects_a_host_without_a_build(project, monkeypatch, builders):
     _host(monkeypatch, "darwin")
 
     with pytest.raises(typer.BadParameter, match="darwin"):
         cmd_build.build_all(**DEFAULTS)
 
 
-def test_build_docs_checks_for_sphinx_before_it_builds(demo_app, builders):
+def test_build_docs_checks_for_sphinx_before_it_builds(project, builders):
     cmd_build.build_docs(**DEFAULTS)
 
     assert builders.windows.return_value.mock_calls == [
@@ -69,14 +69,14 @@ def test_build_docs_checks_for_sphinx_before_it_builds(demo_app, builders):
     ]
 
 
-def test_build_windows_builds_the_distribution(demo_app, builders):
+def test_build_windows_builds_the_distribution(project, builders):
     cmd_build.build_windows(**{**DEFAULTS, "verbose": True})
 
-    builders.windows.assert_called_once_with(demo_app, verbose=True)
+    builders.windows.assert_called_once_with(project, verbose=True)
     builders.windows.return_value.build_distribution.assert_called_once()
 
 
-def test_build_windows_refuses_another_host(demo_app, monkeypatch, builders):
+def test_build_windows_refuses_another_host(project, monkeypatch, builders):
     _host(monkeypatch, "linux")
 
     with pytest.raises(typer.Exit) as stopped:
@@ -86,14 +86,14 @@ def test_build_windows_refuses_another_host(demo_app, monkeypatch, builders):
     builders.windows.assert_not_called()
 
 
-def test_build_linux_rejects_an_unknown_architecture(demo_app, builders):
+def test_build_linux_rejects_an_unknown_architecture(project, builders):
     with pytest.raises(typer.BadParameter, match="riscv64"):
         cmd_build.build_linux(arch="riscv64", container=None, **DEFAULTS)
 
 
 @pytest.mark.parametrize(("machine", "arch"), [("AMD64", "x86_64"), ("arm64", "aarch64")])
 def test_build_linux_builds_the_host_architecture_by_default(
-    demo_app, monkeypatch, builders, machine, arch
+    project, monkeypatch, builders, machine, arch
 ):
     _host(monkeypatch, "linux", machine)
 
@@ -113,7 +113,7 @@ def test_build_linux_builds_the_host_architecture_by_default(
     ids=["windows default", "linux default", "--native", "--container"],
 )
 def test_build_linux_builds_natively_or_in_a_container(
-    demo_app, monkeypatch, builders, host, container, in_container
+    project, monkeypatch, builders, host, container, in_container
 ):
     _host(monkeypatch, host)
 
@@ -141,7 +141,7 @@ def test_build_linux_in_a_container_uses_the_configured_manylinux(tmp_path, monk
     ids=["windows", "linux x86_64", "linux aarch64"],
 )
 def test_build_platforms_builds_what_the_host_can(
-    demo_app: Path, monkeypatch, builders, host, machine, windows, linux
+    project: Path, monkeypatch, builders, host, machine, windows, linux
 ):
     """Windows natively on Windows; the host's architecture natively, the others in containers."""
     _host(monkeypatch, host, machine)

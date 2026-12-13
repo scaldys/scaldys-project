@@ -18,13 +18,13 @@ pytestmark = pytest.mark.unit
     ],
     ids=["all", "docs", "windows"],
 )
-def test_clean_runs_the_matching_clean_of_the_project(demo_app, monkeypatch, command, method):
+def test_clean_runs_the_matching_clean_of_the_project(project, monkeypatch, command, method):
     builder = MagicMock()
     monkeypatch.setattr(cmd_clean, "WindowsBuilder", builder)
 
     command(verbose=True, packages=None, all_packages=False)
 
-    builder.assert_called_once_with(demo_app, verbose=True)
+    builder.assert_called_once_with(project, verbose=True)
     assert [c[0] for c in builder.return_value.method_calls] == [method]
 
 
@@ -33,7 +33,7 @@ def test_clean_runs_the_matching_clean_of_the_project(demo_app, monkeypatch, com
     [(None, ["x86_64", "aarch64"]), ("aarch64", ["aarch64"])],
     ids=["every configured architecture", "--arch"],
 )
-def test_clean_linux_cleans_the_architectures(demo_app, monkeypatch, arch, cleaned):
+def test_clean_linux_cleans_the_architectures(project, monkeypatch, arch, cleaned):
     builder = MagicMock()
     monkeypatch.setattr(cmd_clean, "LinuxBuilder", builder)
 
