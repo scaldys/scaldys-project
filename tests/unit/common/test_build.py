@@ -238,8 +238,8 @@ def test_the_staged_pyproject_drops_a_table_with_bracket_continuation_lines(
         monkeypatch,
         "[tool.setuptools.packages.find]\n"
         "exclude = [\n"
-        '["nested", "array"],\n'
         '"tests*",\n'
+        '["nested", "array"]\n'
         "]\n"
         "\n"
         "[tool.other]\n"

@@ -2,6 +2,7 @@
 
 import logging
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -104,7 +105,9 @@ def test_build_pyruntime_without_uv_raises(tmp_path, monkeypatch, fake_uv):
     dist = project / "dist"
     # uv builds the wheel, then is no longer on PATH.
     monkeypatch.setattr(
-        shutil, "which", lambda name: None if any(dist.glob("*.whl")) else fake_uv.exe
+        shutil,
+        "which",
+        lambda name: fake_uv.exe if name == "uv" and not any(dist.glob("*.whl")) else None,
     )
     with pytest.raises(RuntimeError, match="Cannot pre-build the PythonRuntime"):
         build_windows(project, monkeypatch)
@@ -359,7 +362,7 @@ def _record_steps(builder: WindowsBuilder, monkeypatch: pytest.MonkeyPatch) -> l
     """Replace the public steps of a build by recorders; return the names they record."""
     steps: list[str] = []
 
-    def recorder(name: str):
+    def recorder(name: str) -> Callable[..., None]:
         return lambda *args, **kwargs: steps.append(name)
 
     monkeypatch.setattr(builder.env, "check_compliance", recorder("check_compliance"))

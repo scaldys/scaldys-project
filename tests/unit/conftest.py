@@ -12,10 +12,11 @@ from tests.helpers import FakeUv, write_file
 @pytest.fixture
 def fake_uv(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeUv:
     """
-    A ``uv`` on ``PATH`` that records the commands of every build environment.
+    A fake ``uv`` that records the commands of every build environment.
 
-    ``shutil.which("uv")`` finds it; ``run_command`` of every environment records its
-    command instead of running it (see `FakeUv`).
+    ``shutil.which`` is patched so that only ``uv`` is found, as the fake; every other
+    tool (Inno Setup, PyInstaller, ...) is not found. ``run_command`` of every
+    environment records its command instead of running it (see `FakeUv`).
     """
     uv = FakeUv(exe=str(write_file(tmp_path / "fake-bin" / "uv.exe")))
     monkeypatch.setattr(shutil, "which", lambda name: uv.exe if name == "uv" else None)

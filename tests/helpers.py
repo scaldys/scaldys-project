@@ -13,6 +13,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from scaldys_project.common.base import BaseBuildEnvironment
 from scaldys_project.platforms.linux import LinuxBuildEnvironment, LinuxBuilder
 from scaldys_project.platforms.windows import WindowsBuilder
 
@@ -150,7 +151,7 @@ class FakeUv:
     calls: list[tuple[Path, list[str]]] = field(default_factory=list)
 
     def run_command(
-        self, env: Any, cmd: list[str], err_msg: str, cwd: Path | None = None
+        self, env: BaseBuildEnvironment, cmd: list[str], err_msg: str, cwd: Path | None = None
     ) -> tuple[str, str]:
         """Record *cmd* of *env*; a ``uv build`` writes its wheel."""
         self.calls.append((env.project_path, list(cmd)))
