@@ -160,7 +160,7 @@ notarisation).
    ``host_platform()`` in ``platforms/__init__.py`` already names ``macos``.
 
 Tests: the configuration, the layout of the package from a fake PyInstaller
-output (``tests/test_linux_packager.py`` shows how), the command line with the
+output (``tests/unit/platforms/test_linux.py`` shows how), the command line with the
 builders patched, and a real build marked ``slow`` that runs on the platform
 only.
 

@@ -210,5 +210,3 @@ Details: `docs/manual/source/developers/architecture.rst`.
   `source/developers/`) instead of separate guides; design notes go in
   `source/developers/`, not in `docs/design/` or `docs/adr/`.
 - The changelog is `CHANGELOG` and `docs/manual/source/changelog.rst`, not `CHANGELOG.md`.
-- Tests are still flat in `tests/` (one file per feature, not `tests/unit/` and
-  `tests/integration/`); put new tests next to the existing ones until the suite is migrated.

@@ -45,16 +45,44 @@ For a quicker local run with terminal coverage output::
 
     uv run pytest --cov=scaldys_project --cov-report=term-missing
 
-Tests marked ``slow`` run a real ``uv build`` in a temporary uv workspace
-(``uv`` must be on ``PATH``).  Skip them with ``uv run pytest -m "not slow"``.
-The ``tmp_workspace`` fixture in ``tests/conftest.py`` creates a virtual
-workspace with a library and an app member for workspace tests.
+Test Layout
+-----------
+
+The tests are split in two folders:
+
+- ``tests/unit/`` mirrors the package one module to one test module:
+  ``src/scaldys_project/common/config.py`` is tested in
+  ``tests/unit/common/test_config.py``.  A unit test calls the functions and
+  classes of its module directly; small projects in ``tmp_path`` and external
+  programs replaced by mocks are fine.
+- ``tests/integration/`` holds the tests that go through the command line
+  (``CliRunner``), run a real external program (``sh``, ``uv build``,
+  PyInstaller, Docker, the host's C compiler) or a whole build.
+
+Every test module marks its tests with ``pytestmark = pytest.mark.unit`` or
+``pytest.mark.integration``; unregistered markers fail the run
+(``--strict-markers``).  Run one kind only with ``uv run pytest -m unit`` or
+``uv run pytest -m integration``.
+
+Tests marked ``slow`` run a real build (``uv build``, PyInstaller), with ``uv``
+on ``PATH``.  Skip them with ``uv run pytest -m "not slow"``.  Tests marked
+``docker`` build in a Linux container and are skipped when Docker does not run.
+
+Fixtures and helpers:
+
+- ``tests/conftest.py`` holds the fixtures every test can use, such as
+  ``tmp_workspace``, a virtual workspace with a library and an app member, and
+  ``info_logs``, which captures log records from INFO up.  A sub-folder's
+  ``conftest.py`` holds the fixtures only its tests use.
+- ``tests/helpers.py`` holds the plain helper functions, such as
+  ``make_member``, ``write_file`` and the sample Linux applications.
 
 Every command needs a valid ``scaldys-project.toml``, so a test that runs a
 command on a project it creates must write one: ``write_config(path, text)``
 of ``tests/helpers.py`` writes *text* with ``[app] deployment_mode`` added
-when it sets none.  ``tests/test_config_command.py`` covers the startup
-check, ``config``, ``config new`` and ``init``.
+when it sets none.  ``tests/integration/test_cli_config.py`` covers the startup
+check, ``config`` and ``config new``; ``tests/integration/test_cli_init.py``
+covers ``init``.
 
 Linting, Type Checking, and Formatting
 ----------------------------------------
