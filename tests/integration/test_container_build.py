@@ -16,19 +16,19 @@ from tests.helpers import write_file
 pytestmark = [pytest.mark.integration, pytest.mark.slow, pytest.mark.docker]
 
 
-def _docker_runs() -> bool:
+@pytest.fixture
+def docker_engine() -> None:
+    """Skip the test unless a Docker engine runs Linux containers (checked when it runs)."""
     try:
         container.check_docker()
-    except ContainerError:
-        return False
-    return True
+    except ContainerError as exc:
+        pytest.skip(f"needs a running Docker engine: {exc}")
 
 
 SCALDYS_PROJECT = Path(__file__).resolve().parents[2]
 
 
-@pytest.mark.docker
-@pytest.mark.skipif(not _docker_runs(), reason="needs a running Docker engine")
+@pytest.mark.usefixtures("docker_engine")
 def test_a_frozen_sample_built_in_a_container(tmp_path):
     # This checkout of scaldys-project next to the sample, as its path source.
     copy = tmp_path / "scaldys-project"
