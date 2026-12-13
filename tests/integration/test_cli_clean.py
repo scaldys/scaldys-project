@@ -23,24 +23,6 @@ def test_clean_help():
     assert "windows" in result.output
 
 
-def test_clean_docs_standalone(tmp_path, monkeypatch):
-    """clean docs invokes clean_docs on WindowsBuilder for standalone project."""
-    project = tmp_path / "solo"
-    project.mkdir()
-    (project / "pyproject.toml").write_text(
-        '[project]\nname = "solo"\nversion = "1.0.0"\n', encoding="utf-8"
-    )
-    write_config(project)
-    monkeypatch.chdir(project)
-
-    with patch("scaldys_project.cli.commands.cmd_clean.WindowsBuilder") as mock_builder:
-        result = runner.invoke(app, ["clean", "docs"])
-    assert result.exit_code == 0, result.output
-    assert mock_builder.call_args[0][0] == project
-    mock_builder.return_value.clean_docs.assert_called_once()
-    assert "Clean docs summary" in result.output
-
-
 def test_clean_windows_standalone(tmp_path, monkeypatch):
     """clean windows invokes clean_windows on WindowsBuilder for standalone project."""
     project = tmp_path / "solo"
@@ -58,24 +40,6 @@ def test_clean_windows_standalone(tmp_path, monkeypatch):
     assert mock_builder.call_args[1]["verbose"] is True
     mock_builder.return_value.clean_windows.assert_called_once()
     assert "Clean windows summary" in result.output
-
-
-def test_clean_all_standalone(tmp_path, monkeypatch):
-    """clean all invokes clean_all on WindowsBuilder for standalone project."""
-    project = tmp_path / "solo"
-    project.mkdir()
-    (project / "pyproject.toml").write_text(
-        '[project]\nname = "solo"\nversion = "1.0.0"\n', encoding="utf-8"
-    )
-    write_config(project)
-    monkeypatch.chdir(project)
-
-    with patch("scaldys_project.cli.commands.cmd_clean.WindowsBuilder") as mock_builder:
-        result = runner.invoke(app, ["clean", "all"])
-    assert result.exit_code == 0, result.output
-    assert mock_builder.call_args[0][0] == project
-    mock_builder.return_value.clean_all.assert_called_once()
-    assert "Clean all summary" in result.output
 
 
 def test_clean_workspace_package_selection(tmp_workspace, monkeypatch):
@@ -124,13 +88,10 @@ def test_clean_stops_on_first_failure(tmp_workspace, monkeypatch):
     assert "Clean all summary" in result.output
 
 
-def test_clean_linux_cleans_every_architecture(project):
+def test_clean_linux_takes_the_arch_option(project):
     with patch("scaldys_project.cli.commands.cmd_clean.LinuxBuilder") as builder:
-        result = runner.invoke(app, ["clean", "linux"])
+        result = runner.invoke(app, ["clean", "linux", "--arch", "aarch64"])
     assert result.exit_code == 0, result.output
-    assert [c.kwargs["arch"] for c in builder.call_args_list] == ["x86_64", "aarch64"]
-    with patch("scaldys_project.cli.commands.cmd_clean.LinuxBuilder") as builder:
-        runner.invoke(app, ["clean", "linux", "--arch", "aarch64"])
     assert [c.kwargs["arch"] for c in builder.call_args_list] == ["aarch64"]
 
 

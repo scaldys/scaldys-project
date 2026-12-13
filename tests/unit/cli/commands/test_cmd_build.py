@@ -76,13 +76,14 @@ def test_build_windows_builds_the_distribution(project, builders):
     builders.windows.return_value.build_distribution.assert_called_once()
 
 
-def test_build_windows_refuses_another_host(project, monkeypatch, builders):
+def test_build_windows_refuses_another_host(project, monkeypatch, capsys, builders):
     _host(monkeypatch, "linux")
 
     with pytest.raises(typer.Exit) as stopped:
         cmd_build.build_windows(**DEFAULTS)
 
     assert stopped.value.exit_code == 1
+    assert "runs on Windows only; this host is linux" in capsys.readouterr().out
     builders.windows.assert_not_called()
 
 

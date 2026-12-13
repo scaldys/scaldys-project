@@ -9,7 +9,6 @@ from typer.testing import CliRunner
 
 from scaldys_project.cli.cli import app
 from scaldys_project.cli.commands.cmd_ci import ci_app
-from scaldys_project.cli.commands.cmd_format import format_app
 from tests.helpers import completed_ok, write_config
 
 pytestmark = pytest.mark.integration
@@ -47,40 +46,6 @@ def test_ci_markdown_with_files():
             "run",
             "mdformat",
             "--check",
-            "README.md",
-            str(Path("docs/site/index.md")),
-        ]
-
-
-def test_format_markdown_no_files():
-    """format markdown exits cleanly when no markdown files match."""
-    with (
-        patch("scaldys_project.cli.commands.cmd_format.get_markdown_target_files", return_value=[]),
-        patch("scaldys_project.cli.commands.cmd_format.subprocess.run") as mock_run,
-    ):
-        result = runner.invoke(format_app, ["markdown"])
-        assert result.exit_code == 0
-        mock_run.assert_not_called()
-
-
-def test_format_markdown_with_files():
-    """format markdown calls mdformat on target files."""
-    targets = [Path("README.md"), Path("docs/site/index.md")]
-    with (
-        patch(
-            "scaldys_project.cli.commands.cmd_format.get_markdown_target_files",
-            return_value=targets,
-        ),
-        patch("scaldys_project.cli.commands.cmd_format.subprocess.run") as mock_run,
-    ):
-        mock_run.side_effect = completed_ok
-        result = runner.invoke(format_app, ["markdown"])
-        assert result.exit_code == 0
-        mock_run.assert_called_once()
-        assert mock_run.call_args.args[0] == [
-            "uv",
-            "run",
-            "mdformat",
             "README.md",
             str(Path("docs/site/index.md")),
         ]

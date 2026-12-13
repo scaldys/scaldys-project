@@ -9,6 +9,7 @@ download and name substitution.
 import datetime
 import io
 import subprocess
+import tomllib
 import urllib.error
 import zipfile
 from pathlib import Path
@@ -19,7 +20,8 @@ import typer
 
 from scaldys_project.cli.commands import cmd_init
 from scaldys_project.common.config import load_config
-from tests.helpers import completed_ok, init_answers, make_template, write_file
+from scaldys_project.common.utils import format_command
+from tests.helpers import completed_ok, init_answers, logged_commands, make_template, write_file
 
 pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("info_logs")]
 
@@ -296,3 +298,71 @@ def test_init_rejects_an_archive_without_one_root_folder(tmp_path, work, monkeyp
     assert stopped.value.exit_code == 1
     assert "expected exactly one root directory" in caplog.text
     assert not (work / "demo-app").exists()
+
+
+def test_init_shows_the_git_and_uv_sync_commands(tmp_path, work, monkeypatch, caplog):
+    run = MagicMock(side_effect=completed_ok)
+    monkeypatch.setattr(cmd_init.subprocess, "run", run)
+
+    _init(
+        monkeypatch, init_answers("wheel_only", git=True, sync=True), make_template(tmp_path / "t")
+    )
+
+    ran = [c.args[0] for c in run.call_args_list]
+    assert [c[:2] for c in ran] == [
+        ["git", "init"],
+        ["git", "add"],
+        ["git", "commit"],
+        ["uv", "sync"],
+    ]
+    lines = logged_commands(caplog)
+    assert len(lines) == 4
+    project = (work / "demo-app").resolve()
+    for cmd, line in zip(ran, lines, strict=True):
+        assert line.startswith(f"Command: {format_command(cmd)}")
+        assert f"(in {project})" in line
+    # The commit message has spaces: it is quoted, so the line can be pasted.
+    assert format_command(["chore: initial project scaffolded from scaldys-template"]) in lines[2]
+
+
+def test_init_stops_git_at_the_first_failure(tmp_path, work, monkeypatch, caplog):
+    run = MagicMock(return_value=subprocess.CompletedProcess([], 128))
+    monkeypatch.setattr(cmd_init.subprocess, "run", run)
+
+    _init(monkeypatch, init_answers("wheel_only", git=True), make_template(tmp_path / "t"))
+
+    assert run.call_count == 1
+    assert len(logged_commands(caplog)) == 1
+    assert "git initialisation failed" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "template_config",
+    [
+        "",
+        '[windows]\ndeployment_mode = "pyinstaller"\nscript_dir = "w"\n',
+        '# comment\n[cython]\ncompiled_modules = []\n\n[app]\nexe_name = "x"\n',
+        '[app]\ndeployment_mode = "pyinstaller"\n',
+    ],
+    ids=["empty file", "mode in windows", "no mode", "other mode in app"],
+)
+def test_init_sets_the_chosen_deployment_mode(tmp_path, work, monkeypatch, template_config):
+    template = make_template(tmp_path / "t", template_config)
+
+    _init(monkeypatch, init_answers("pyruntime"), template)
+
+    project = work / "demo-app"
+    data = tomllib.loads((project / "scaldys-project.toml").read_text(encoding="utf-8"))
+    assert data["app"]["deployment_mode"] == "pyruntime"
+    for section in ("windows", "linux"):
+        assert data.get(section, {}).get("deployment_mode", "pyruntime") == "pyruntime"
+    assert load_config(project).windows.deployment_mode == "pyruntime"
+
+
+def test_init_writes_the_file_a_template_lacks(tmp_path, work, monkeypatch):
+    template = make_template(tmp_path / "t")
+    (template / "scaldys-project.toml").unlink()
+
+    _init(monkeypatch, init_answers("pyruntime"), template)
+
+    assert load_config(work / "demo-app").app.deployment_mode == "pyruntime"
