@@ -7,13 +7,13 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from scaldys_project.common import build
+from scaldys_project.common.build import Compiler
 from scaldys_project.platforms import windows as windows_platform
-from scaldys_project.platforms.windows import WindowsBuildEnvironment, WindowsBuilder
-from scaldys_project.windows.builder import Compiler, Packager
+from scaldys_project.platforms.windows import Packager, WindowsBuildEnvironment, WindowsBuilder
 from tests.helpers import (
     FAKE_UV_EXE,
     declare_compiled_modules,
-    pre_flight_step,
+    pre_flight_arguments,
     stub_build_work,
 )
 
@@ -51,10 +51,7 @@ def test_windows_build_asks_for_msvc_when_it_compiles(tmp_workspace, monkeypatch
     if compiled:
         declare_compiled_modules(tmp_workspace.lib, "wheel_only")
     builder = WindowsBuilder(tmp_workspace.lib)
-    checks = MagicMock()
-    monkeypatch.setattr(builder.env, "pre_flight_checks", checks)
-    pre_flight_step(builder)()
-    assert checks.call_args.kwargs["require_c_compiler"] is compiled
+    assert pre_flight_arguments(builder, monkeypatch)["require_c_compiler"] is compiled
 
 
 def test_windows_build_without_msvc_builds_nothing(tmp_workspace, monkeypatch):
@@ -88,7 +85,7 @@ def _mock_env(tmp_path: Path) -> MagicMock:
 def test_build_pyruntime_installs_project_wheel(tmp_path):
     """The install step installs the project's own package and pyyaml from dist/."""
     env = _mock_env(tmp_path)
-    with patch("scaldys_project.windows.builder.shutil.which", return_value=FAKE_UV_EXE):
+    with patch("scaldys_project.platforms.windows.shutil.which", return_value=FAKE_UV_EXE):
         Packager(env)._build_pyruntime()
 
     cmd = _install_cmd(env.run_command)
@@ -103,7 +100,7 @@ def test_build_pyruntime_installs_project_wheel(tmp_path):
 def test_build_pyruntime_installs_the_bundled_extras(tmp_path):
     env = _mock_env(tmp_path)
     env.requirement = "my-app[report,demos]"
-    with patch("scaldys_project.windows.builder.shutil.which", return_value=FAKE_UV_EXE):
+    with patch("scaldys_project.platforms.windows.shutil.which", return_value=FAKE_UV_EXE):
         Packager(env)._build_pyruntime()
     assert _install_cmd(env.run_command)[-2:] == ["my-app[report,demos]", "pyyaml"]
 
@@ -112,7 +109,7 @@ def test_build_pyruntime_without_uv_raises(tmp_path):
     """A missing uv executable raises RuntimeError before any command runs."""
     env = _mock_env(tmp_path)
     with (
-        patch("scaldys_project.windows.builder.shutil.which", return_value=None),
+        patch("scaldys_project.platforms.windows.shutil.which", return_value=None),
         pytest.raises(RuntimeError, match="uv not found"),
     ):
         Packager(env)._build_pyruntime()
@@ -135,7 +132,7 @@ def test_build_pyruntime_uses_name_from_pyproject(tmp_path):
 
     with (
         patch.object(env, "run_command", return_value=("", "")) as run_command,
-        patch("scaldys_project.windows.builder.shutil.which", return_value=FAKE_UV_EXE),
+        patch("scaldys_project.platforms.windows.shutil.which", return_value=FAKE_UV_EXE),
     ):
         Packager(env)._build_pyruntime()
 
@@ -204,7 +201,6 @@ def _setup_mock_project(tmp_path: Path):
 def test_clean_docs(tmp_path):
     """clean_docs empties build/<doc_unit> but preserves windows and dist artifacts."""
     _setup_mock_project(tmp_path)
-    from scaldys_project.windows.builder import WindowsBuilder
 
     builder = WindowsBuilder(tmp_path)
     builder.clean_docs()
@@ -225,7 +221,6 @@ def test_clean_docs(tmp_path):
 def test_clean_windows(tmp_path):
     """clean_windows empties compiled, dist, the Windows artifacts and .c files; Linux and docs stay."""
     _setup_mock_project(tmp_path)
-    from scaldys_project.windows.builder import WindowsBuilder
 
     builder = WindowsBuilder(tmp_path)
     builder.clean_windows()
@@ -253,7 +248,6 @@ def test_clean_windows(tmp_path):
 def test_clean_all(tmp_path):
     """clean_all removes all build, dist, artifacts and .c files."""
     _setup_mock_project(tmp_path)
-    from scaldys_project.windows.builder import WindowsBuilder
 
     builder = WindowsBuilder(tmp_path)
     builder.clean_all()
@@ -273,7 +267,6 @@ def test_clean_all(tmp_path):
 def test_windows_artifacts_have_a_folder_of_their_own(tmp_path):
     """Windows builds under artifacts/windows-x86_64/, as Linux under linux-<arch>/."""
     _setup_mock_project(tmp_path)
-    from scaldys_project.windows.builder import WindowsBuildEnvironment
 
     env = WindowsBuildEnvironment(tmp_path)
     windows = tmp_path / "artifacts" / "windows-x86_64"
@@ -286,7 +279,6 @@ def test_windows_artifacts_have_a_folder_of_their_own(tmp_path):
 def test_a_windows_build_cleans_only_windows(tmp_path):
     """The first step of a Windows build (clean) leaves Linux and the guides alone."""
     _setup_mock_project(tmp_path)
-    from scaldys_project.windows.builder import WindowsBuilder
 
     WindowsBuilder(tmp_path).clean()
 
@@ -395,7 +387,7 @@ def test_pyruntime_offline_finds_internal_wheels(tmp_workspace):
 
     with (
         patch.object(env, "run_command", return_value=("", "")) as run_command,
-        patch("scaldys_project.windows.builder.shutil.which", return_value=FAKE_UV_EXE),
+        patch("scaldys_project.platforms.windows.shutil.which", return_value=FAKE_UV_EXE),
     ):
         Packager(env)._build_pyruntime()
 
@@ -416,7 +408,7 @@ def test_pyruntime_stages_internal_wheels(tmp_workspace):
     env.internal_wheels_dir_path.mkdir(parents=True)
     (env.internal_wheels_dir_path / "wslib-0.1.0-py3-none-any.whl").write_bytes(b"")
 
-    with patch("scaldys_project.windows.builder.shutil.which", return_value=None):
+    with patch("scaldys_project.platforms.windows.shutil.which", return_value=None):
         Packager(env).prepare_windows_files()
 
     staged = sorted(p.name for p in (env.dist_exe_dir_path / "wheels").iterdir())
@@ -441,7 +433,7 @@ def test_mock_env_without_internal_wheels_unchanged(tmp_path):
     env.artifacts_dir_path = tmp_path / "artifacts"
     env.dist_wheels_dir_path = tmp_path / "dist"
     env.internal_wheels_dir_path = tmp_path / "build" / "internal_wheels"
-    with patch("scaldys_project.windows.builder.shutil.which", return_value=FAKE_UV_EXE):
+    with patch("scaldys_project.platforms.windows.shutil.which", return_value=FAKE_UV_EXE):
         Packager(env)._build_pyruntime()
     cmd = env.run_command.call_args_list[-1].args[0]
     assert cmd.count("--find-links") == 1

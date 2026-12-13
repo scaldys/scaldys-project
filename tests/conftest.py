@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from scaldys_project.windows.builder import reset_built_wheels
+from scaldys_project.common.build import reset_built_wheels
 from tests.helpers import make_member, write_file
 
 

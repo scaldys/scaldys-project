@@ -20,7 +20,7 @@ from tests.helpers import (
     fake_freeze,
     make_app,
     make_pyruntime_app,
-    pre_flight_step,
+    pre_flight_arguments,
     stub_build_work,
     write_file,
 )
@@ -67,10 +67,7 @@ def test_linux_build_asks_for_a_compiler_when_it_compiles(tmp_workspace, monkeyp
     if compiled:
         declare_compiled_modules(tmp_workspace.lib, "wheel_only")
     builder = LinuxBuilder(tmp_workspace.lib, arch="x86_64")
-    checks = MagicMock()
-    monkeypatch.setattr(builder.env, "pre_flight_checks", checks)
-    pre_flight_step(builder)()
-    assert checks.call_args.kwargs["require_c_compiler"] is compiled
+    assert pre_flight_arguments(builder, monkeypatch)["require_c_compiler"] is compiled
 
 
 def test_linux_build_without_compiler_builds_nothing(tmp_workspace, monkeypatch, linux_host):

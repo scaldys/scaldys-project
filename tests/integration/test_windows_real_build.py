@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from scaldys_project.windows.builder import Compiler, WindowsBuildEnvironment
+from scaldys_project.common.build import Compiler
+from scaldys_project.platforms.windows import WindowsBuildEnvironment
 from tests.helpers import make_member
 
 pytestmark = [pytest.mark.integration, pytest.mark.slow]

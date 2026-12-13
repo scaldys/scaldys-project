@@ -5,7 +5,6 @@ import os
 import shutil
 import subprocess
 import tomllib
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -146,9 +145,30 @@ def declare_compiled_modules(member: Path, mode: str, modules: str = '"pkg"') ->
     )
 
 
-def pre_flight_step(builder: WindowsBuilder | LinuxBuilder) -> Callable[[], object]:
-    """The callable of the builder's 'Pre-flight checks' step."""
-    return dict(builder._distribution_steps())["Pre-flight checks"]
+class _StopBuild(Exception):
+    """Raised by a replaced pre-flight check to end a build there."""
+
+
+def pre_flight_arguments(
+    builder: WindowsBuilder | LinuxBuilder, monkeypatch: pytest.MonkeyPatch
+) -> dict[str, Any]:
+    """
+    Run ``builder.build_distribution()`` up to its pre-flight checks.
+
+    The compliance check passes, the pre-flight check records its arguments and stops the
+    build, so nothing is built.
+
+    Returns
+    -------
+    dict
+        The keyword arguments the build passed to ``env.pre_flight_checks``.
+    """
+    checks = MagicMock(side_effect=_StopBuild)
+    monkeypatch.setattr(builder.env, "check_compliance", lambda **kwargs: None)
+    monkeypatch.setattr(builder.env, "pre_flight_checks", checks)
+    with pytest.raises(_StopBuild):
+        builder.build_distribution()
+    return dict(checks.call_args.kwargs)
 
 
 def stub_build_work(

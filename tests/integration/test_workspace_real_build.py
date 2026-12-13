@@ -8,7 +8,7 @@ import pytest
 from typer.testing import CliRunner
 
 from scaldys_project.cli.cli import app
-from scaldys_project.windows.builder import WindowsBuilder
+from scaldys_project.platforms.windows import WindowsBuilder
 from tests.helpers import PACKAGE_DATA_TOML, make_member
 
 pytestmark = [pytest.mark.integration, pytest.mark.slow]

@@ -9,10 +9,14 @@ from unittest.mock import patch
 import pytest
 
 from scaldys_project.common import build
-from scaldys_project.common.build import BuildEnvironment, _staged_package_data
+from scaldys_project.common.build import (
+    BuildEnvironment,
+    Compiler,
+    _remove_toml_sections,
+    _staged_package_data,
+)
 from scaldys_project.platforms.linux import LinuxBuildEnvironment
 from scaldys_project.platforms.windows import WindowsBuildEnvironment, WindowsBuilder
-from scaldys_project.windows.builder import Compiler, _remove_toml_sections
 from tests.helpers import (
     FAKE_UV_EXE,
     PACKAGE_DATA_TOML,
@@ -269,7 +273,7 @@ def test_build_wheel_stages_member_pyproject(tmp_workspace):
     compiler.run_cython()
 
     with (
-        patch("scaldys_project.windows.builder.shutil.which", return_value=FAKE_UV_EXE),
+        patch("scaldys_project.common.build.shutil.which", return_value=FAKE_UV_EXE),
         patch.object(env, "run_command", side_effect=_fake_uv_build(env)) as run_command,
     ):
         wheel = compiler._build_wheel()
@@ -305,7 +309,7 @@ def test_build_wheel_keeps_the_package_data(tmp_workspace):
     compiler.run_cython()
 
     with (
-        patch("scaldys_project.windows.builder.shutil.which", return_value=FAKE_UV_EXE),
+        patch("scaldys_project.common.build.shutil.which", return_value=FAKE_UV_EXE),
         patch.object(env, "run_command", side_effect=_fake_uv_build(env)),
     ):
         compiler._build_wheel()
