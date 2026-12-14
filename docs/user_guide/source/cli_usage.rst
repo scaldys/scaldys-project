@@ -68,7 +68,8 @@ Command tree
     │   ├── format
     │   ├── typecheck
     │   ├── markdown
-    │   └── doclint
+    │   ├── doclint
+    │   └── audit
     └── format
         ├── all
         ├── python
@@ -358,6 +359,9 @@ If any step fails, the command continues to the next one. After all steps have
 been attempted, ``scaldys-project`` exits with code ``1`` if any failure
 occurred, and displays a summary of the failed steps.
 
+The dependency audit is not one of the steps; ``ci all`` ends with a note to
+run ``ci audit`` separately (see below).
+
 All ``ci`` commands run at the **project root**, found by walking up from
 the current directory to the first ``pyproject.toml``, so they give the same
 result from any subfolder.  In a uv workspace they run once at the
@@ -498,6 +502,29 @@ modified.
 In a uv workspace it lints the root ``docs/`` (if present) and the
 ``docs/`` folder of every member in one call, for example
 ``uv run sphinx-lint docs/ packages/app/docs/``.
+
+----
+
+``ci audit``
+------------
+
+Audit the locked dependencies for known vulnerabilities.
+
+.. code-block:: bash
+
+    scaldys-project ci audit
+
+Executes ``uv audit --locked --preview-features audit-command`` at the project
+(or workspace) root, the command of the ``audit`` job in the GitHub Actions
+``ci.yml``.  It checks the packages of ``uv.lock`` against the OSV
+vulnerability database and exits non-zero if any finding is reported.
+``--locked`` fails when ``uv.lock`` is missing or out of date; ``uv audit`` is
+still a preview feature of uv, and the flag only silences its warning.
+
+``ci all`` does not run it: a newly published advisory can fail the audit
+without any change to the project, and the audit sends the locked package
+names and versions to the OSV service.  Run it after adding or upgrading a
+dependency and before a release.
 
 ----
 

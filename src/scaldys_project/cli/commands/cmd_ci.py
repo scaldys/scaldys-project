@@ -170,9 +170,26 @@ def ci_doclint() -> None:
     _run(["uv", "run", "sphinx-lint", *targets])
 
 
+@ci_app.command("audit")
+def ci_audit() -> None:
+    """
+    Run uv audit on uv.lock: known vulnerabilities (OSV). Not part of ci all.
+
+    Mirrors the separate audit job of the GitHub Actions pipeline. It sends the
+    locked package names and versions to the OSV service, and a newly published
+    advisory can fail it without any code change.
+    """
+    logger.info("[bold]Auditing the locked dependencies...[/bold]")
+    # `uv audit` is still a preview feature of uv; the flag only silences its warning.
+    _run(["uv", "audit", "--locked", "--preview-features", "audit-command"])
+
+
+AUDIT_NOTE = "The dependency audit is not part of 'ci all': run 'scaldys-project ci audit'."
+
+
 @ci_app.command("all")
 def ci_all() -> None:
-    """Run all CI steps in sequence, continuing regardless of errors."""
+    """Run all CI steps except the audit in sequence, continuing regardless of errors."""
     steps = [
         ("Python lint", ci_lint),
         ("Format check", ci_format),
@@ -203,6 +220,7 @@ def ci_all() -> None:
             progress.advance(task)
         progress.update(task, description="[cyan]CI checks")
 
+    logger.info(AUDIT_NOTE)
     if failed_steps:
         logger.error(f"[bold red]\u2717 CI checks failed in: {', '.join(failed_steps)}[/bold red]")
         raise typer.Exit(code=1)

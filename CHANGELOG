@@ -15,6 +15,9 @@
     - CI audits the locked dependencies for known vulnerabilities with
       ``uv audit`` (OSV database), in a job of its own.  The Developer Guide
       explains how to run the audit locally.
+    - ``scaldys-project ci audit`` runs the same audit locally
+      (``uv audit --locked --preview-features audit-command``).  ``ci all``
+      does not include it, and says so at its end.
 
 **Changed**:
     - PyInstaller hooks: the build passes no ``--additional-hooks-dir``.  A

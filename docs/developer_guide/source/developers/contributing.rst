@@ -104,14 +104,20 @@ syntax before execution::
     scaldys-project ci typecheck    # pyright only (Python type check)
     scaldys-project ci markdown     # mdformat --check (check, no rewrite)
     scaldys-project ci doclint      # sphinx-lint on docs/ (RST lint)
+    scaldys-project ci audit        # uv audit on uv.lock (not in ci all)
 
 Run these from the root of the ``scaldys-project`` repository.  If
 ``scaldys-project ci all`` passes, the GitHub Actions run will too, except for
-the dependency audit, which the ``ci`` commands don't run.  After adding or
-upgrading a dependency, run it yourself::
+the dependency audit, which ``ci all`` leaves out on purpose: a newly published
+advisory can fail it without any code change, and it sends the locked package
+names and versions to the OSV service.  After adding or upgrading a dependency,
+run it yourself::
 
-    uv audit                         # known vulnerabilities in uv.lock (OSV)
+    scaldys-project ci audit         # known vulnerabilities in uv.lock (OSV)
     uv tree --outdated --depth 1     # newer versions of the direct dependencies
+
+``ci audit`` runs ``uv audit --locked --preview-features audit-command``, the
+command of the ``audit`` job in ``.github/workflows/ci.yml``.
 
 A finding is fixed by upgrading (``uv lock --upgrade-package <package>``);
 ignoring one (``--ignore``, ``--ignore-until-fixed`` in the CI job) needs a

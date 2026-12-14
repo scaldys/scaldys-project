@@ -18,8 +18,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("info_logs")]
     [
         (cmd_ci.ci_lint, "uv run ruff check ."),
         (cmd_ci.ci_format, "uv run ruff format --diff ."),
+        (cmd_ci.ci_audit, "uv audit --locked --preview-features audit-command"),
     ],
-    ids=["ci lint", "ci format"],
+    ids=["ci lint", "ci format", "ci audit"],
 )
 def test_ci_steps_show_their_commands(tmp_path, monkeypatch, caplog, command, shown):
     write_file(tmp_path / "pyproject.toml", '[project]\nname = "solo"\nversion = "1"\n')
@@ -88,3 +89,13 @@ def test_ci_markdown_warns_when_the_ci_workflow_checks_other_files(
     warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
     assert bool(warnings) is warned
     assert all("differ from configured targets" in w for w in warnings)
+
+
+def test_ci_all_leaves_the_audit_out_and_says_so(docs_project, monkeypatch, caplog):
+    run = MagicMock(side_effect=completed_ok)
+    monkeypatch.setattr(subprocess, "run", run)
+
+    cmd_ci.ci_all()
+
+    assert all(c.args[0][:2] != ["uv", "audit"] for c in run.call_args_list)
+    assert cmd_ci.AUDIT_NOTE in caplog.text
