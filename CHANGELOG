@@ -11,6 +11,11 @@
 [Unreleased]
 ------------
 
+**Added**:
+    - CI audits the locked dependencies for known vulnerabilities with
+      ``uv audit`` (OSV database), in a job of its own.  The Developer Guide
+      explains how to run the audit locally.
+
 **Changed**:
     - PyInstaller hooks: the build passes no ``--additional-hooks-dir``.  A
       project ships its hooks in its package,

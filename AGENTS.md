@@ -60,7 +60,8 @@ Instructions for AI coding agents (and humans) working in this repository.
 
 **Ask first**
 
-- Adding, removing or upgrading dependencies.
+- Adding, removing or upgrading dependencies; ignoring a dependency-audit finding (it needs a
+  reason and a review date).
 - Changing a public API, CLI interface, configuration format or file format.
 - Changing CI, release, packaging or tool configuration (workflows, pre-commit, tool sections
   of project configuration files).
@@ -84,6 +85,8 @@ Instructions for AI coding agents (and humans) working in this repository.
   `uv add --dev <pkg>`. Never use `pip`, `python -m venv`, or edit `uv.lock` by hand.
 - Every direct dependency has its licence in `licenses/`, indexed in `licenses/README.md`;
   keep it in sync when dependencies change (skill `sync-dependency-licenses`).
+- After changing dependencies, run `uv audit` (known vulnerabilities). It is not in the
+  definition of done; CI runs it in a job of its own. Skill `audit-dependencies`.
 - Configuration lives in `pyproject.toml`. Do not add `setup.py`, `setup.cfg`,
   `requirements*.txt` or a separate tool config file when a `pyproject.toml` section works.
 - pyright runs in `basic` mode with a `strict` list of packages that only grows; zero errors.
@@ -94,10 +97,12 @@ Instructions for AI coding agents (and humans) working in this repository.
 ## Python project layout
 
 - `src/` layout: importable code in `src/<package>/`, tests in `tests/` (see Python testing).
-- Packaging assets live in `packaging/` (`packaging/hooks/` for PyInstaller hooks,
-  `packaging/windows/` for the installer), never in `src/`.
-- The public API is what `src/<package>/__init__.py` exports (with `__all__`). Everything
-  else is internal and may change.
+- Packaging assets live in `packaging/` (`packaging/windows/`), never in `src/`. Except
+  PyInstaller hooks: in the package, `src/<package>/_pyinstaller/hooks/` (package data),
+  found through the `pyinstaller40` entry point `hook-dirs`; MUST NOT use `packaging/hooks/`.
+- The public API is what `src/<package>/__init__.py` exports (`__all__`), or, for a package
+  others extend or that must import cheaply, a flat `api.py`; then `__init__.py` imports no
+  submodule eagerly. Everything else is internal and may change.
 - Put new modules next to their peers. Create a new subpackage only for a new, cohesive
   responsibility.
 

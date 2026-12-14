@@ -54,3 +54,15 @@ jobs:
       - uses: astral-sh/setup-uv@v7
 
       - run: uv build
+
+  audit:
+    # A job of its own: a newly published advisory can fail it without any code
+    # change, and must not hide the other results. `uv audit` is still a preview
+    # feature of uv; the flag only silences its warning.
+    name: Dependency audit (uv audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+
+      - run: uv audit --locked --preview-features audit-command

@@ -106,7 +106,16 @@ syntax before execution::
     scaldys-project ci doclint      # sphinx-lint on docs/ (RST lint)
 
 Run these from the root of the ``scaldys-project`` repository.  If
-``scaldys-project ci all`` passes, the GitHub Actions run will too.
+``scaldys-project ci all`` passes, the GitHub Actions run will too, except for
+the dependency audit, which the ``ci`` commands don't run.  After adding or
+upgrading a dependency, run it yourself::
+
+    uv audit                         # known vulnerabilities in uv.lock (OSV)
+    uv tree --outdated --depth 1     # newer versions of the direct dependencies
+
+A finding is fixed by upgrading (``uv lock --upgrade-package <package>``);
+ignoring one (``--ignore``, ``--ignore-until-fixed`` in the CI job) needs a
+reason and a review date.
 
 When a ``ci`` step reports failures, use the corresponding ``format`` command
 to fix the files in place::

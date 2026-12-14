@@ -23,7 +23,8 @@ In parallel, the ``docs.yml`` workflow builds the User Guide and the Developer
 Guide and deploys the updated documentation site to GitHub Pages (``https://scaldys.github.io/scaldys-project/``).
 
 CI (``ci.yml``) runs on every push and pull request: it lints, type-checks,
-tests across Ubuntu / macOS / Windows, and verifies the build.  A release
+tests across Ubuntu / macOS / Windows, verifies the build and audits the
+dependencies for known vulnerabilities.  A release
 should only be triggered once CI is green.
 
 
@@ -139,6 +140,9 @@ Jobs:
   ``pyright``, ``sphinx-lint``
 - **test** — ``pytest --cov`` on Ubuntu, macOS, and Windows
 - **build** — ``uv build`` (verifies the package can be built cleanly)
+- **audit** — ``uv audit --locked``: checks the locked dependencies against the
+  OSV vulnerability database.  A job of its own, because a newly published
+  advisory can fail it without any code change.
 
 release.yml
 -----------
