@@ -11,6 +11,10 @@
 [Unreleased]
 ------------
 
+
+[0.60.0] - 2026-12-14
+---------------------
+
 **Added**:
     - CI audits the locked dependencies for known vulnerabilities with
       ``uv audit`` (OSV database), in a job of its own.  The Developer Guide
