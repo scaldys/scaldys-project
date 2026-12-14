@@ -121,6 +121,31 @@ The ``docs.yml`` workflow automatically deploys the built documentation to
 GitHub Pages (``https://scaldys.github.io/scaldys-project/``) on release tags
 using native GitHub Pages deployment actions.
 
+.. _github_pages_tag_rule:
+
+Allow release tags to deploy
+----------------------------
+
+With **GitHub Actions** as the source, GitHub creates the ``github-pages``
+environment with a rule that lets only the default branch deploy.
+``docs.yml`` runs on a tag, so the first release of a new repository fails
+with::
+
+    Tag "v1.0.0" is not allowed to deploy to github-pages due to environment protection rules.
+    The deployment was rejected or didn't satisfy other protection rules.
+
+Allow the release tags once per repository:
+
+1. Open **Settings → Environments → github-pages**.
+2. Under **Deployment branches and tags**, keep the existing rule for the
+   default branch and choose **Add deployment branch or tag rule**.
+3. Select **Ref type: Tag**, enter the pattern ``v*`` and save.
+
+Then deploy the release that failed: re-run the failed job from the
+**Actions** tab, or start **Deploy Documentation** with **Run workflow** and
+pick the tag as the ref.  The workflow still deploys only a tag whose commit
+is on ``main``.
+
 
 Step 4 — Workflow Files
 ========================

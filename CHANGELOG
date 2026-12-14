@@ -11,6 +11,13 @@
 [Unreleased]
 ------------
 
+**Docs**:
+    - *Publishing* (Developer Guide) explains how to let ``v*`` tags deploy
+      to GitHub Pages: GitHub's default ``github-pages`` environment allows
+      only the default branch, so the first release of a new repository
+      fails with "not allowed to deploy to github-pages due to environment
+      protection rules".
+
 
 [0.60.0] - 2026-12-14
 ---------------------
