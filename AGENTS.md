@@ -40,6 +40,10 @@ Instructions for AI coding agents (and humans) working in this repository.
   failure, missing tool), say so and show the output. Never report success without running it.
 - Every behavior change comes with tests (see the testing sections) and, when behavior, CLI,
   configuration or public API change, with updated documentation in the same change.
+- CI minutes are limited: a branch push runs one Linux job (format, lint, tests), a push to
+  `main` nothing; tags `vX.Y.Z-rcN` and `vX.Y.Z` run full CI (Windows, coverage, docs, audit).
+  Keep other jobs and systems out of branch pushes (skill `set-up-ci`), and run the checks on
+  Windows yourself when code depends on the operating system, or say that you could not.
 - Analyses, reviews and reports you were not asked to commit go to `wip/` (git-ignored).
 - End with a short summary: what changed, why, how you verified it, and what is left open.
 
@@ -55,8 +59,8 @@ Instructions for AI coding agents (and humans) working in this repository.
 **Always**
 
 - Use the commands listed in this file; do not substitute others.
-- Keep secrets out of code, tests, logs and commits. Configuration that holds secrets comes
-  from the environment or from git-ignored files.
+- Keep secrets and personal local paths out of code, tests, logs and commits. Configuration
+  that holds secrets comes from the environment or from git-ignored files.
 
 **Ask first**
 
@@ -87,6 +91,7 @@ Instructions for AI coding agents (and humans) working in this repository.
   keep it in sync when dependencies change (skill `sync-dependency-licenses`).
 - After changing dependencies, run `uv audit` (known vulnerabilities). It is not in the
   definition of done; CI runs it in a job of its own. Skill `audit-dependencies`.
+- CI runs `uv run ruff format --check . && uv run ruff check . && uv run pyright && uv run pytest` or its parts; never keep a second list of files or checks in CI.
 - Configuration lives in `pyproject.toml`. Do not add `setup.py`, `setup.cfg`,
   `requirements*.txt` or a separate tool config file when a `pyproject.toml` section works.
 - pyright runs in `basic` mode with a `strict` list of packages that only grows; zero errors.
@@ -98,11 +103,11 @@ Instructions for AI coding agents (and humans) working in this repository.
 
 - `src/` layout: importable code in `src/<package>/`, tests in `tests/` (see Python testing).
 - Packaging assets live in `packaging/` (`packaging/windows/`), never in `src/`. Except
-  PyInstaller hooks: in the package, `src/<package>/_pyinstaller/hooks/` (package data),
+  PyInstaller hooks: `src/<package>/_pyinstaller/hooks/` (package data, no `__init__.py`),
   found through the `pyinstaller40` entry point `hook-dirs`; MUST NOT use `packaging/hooks/`.
 - The public API is what `src/<package>/__init__.py` exports (`__all__`), or, for a package
   others extend or that must import cheaply, a flat `api.py`; then `__init__.py` imports no
-  submodule eagerly. Everything else is internal and may change.
+  submodule eagerly and no module that `api.py` re-exports imports `api`. The rest is internal.
 - Put new modules next to their peers. Create a new subpackage only for a new, cohesive
   responsibility.
 
@@ -127,7 +132,7 @@ Instructions for AI coding agents (and humans) working in this repository.
 - No side effects at import time: no I/O, no logging configuration, no mutable global state.
 - Docstrings MUST use the NumPy style (numpydoc: `Parameters`, `Returns`, `Raises`, … sections)
   on every public module, class, function and method. Never use Google or reST style (skill
-  `python-numpy-docstrings`).
+  `python-numpy-docstrings`). Except Typer commands: their docstring is the `--help` text.
 
 ## Python testing
 
@@ -145,7 +150,7 @@ Instructions for AI coding agents (and humans) working in this repository.
   for files, time and randomness injected or frozen.
 - Prefer real objects and small fakes over mocks. Mock only at boundaries: network, clock,
   external programs and services, and project classes that drive them (in callers' tests).
-- Detailed conventions: the `python-write-tests` skill.
+  Skill `python-write-tests`.
 
 ## Python application rules
 
@@ -168,7 +173,7 @@ Instructions for AI coding agents (and humans) working in this repository.
 | `docs/developer_guide/` | For contributors: architecture overview (linking to `docs/design/`), internals, testing, building and releasing. |
 | `docs/design/` | Design documents and specifications: what a part of the system must do, how and why it is built. Living documents, updated with the design. Drafts from `wip/` move here once agreed. |
 | `docs/adr/` | Architecture Decision Records, `NNNN-short-title.md`, one per significant decision. Never rewritten once accepted: supersede with a new ADR. |
-| `CHANGELOG.md` | Keep a Changelog format; user-visible changes go under `## [Unreleased]`. |
+| `CHANGELOG.md` (or `CHANGELOG`, reStructuredText, if a Sphinx guide includes it) | Keep a Changelog format; user-visible changes go under `## [Unreleased]`. |
 
 - Update the guide that matches the change in the same change, then build it without warnings:
   `uv run sphinx-build -W -b html docs/user_guide/source build/user_guide/html && uv run sphinx-build -W -b html docs/developer_guide/source build/developer_guide/html` (adapt the guide name).
@@ -176,8 +181,8 @@ Instructions for AI coding agents (and humans) working in this repository.
   document update or a new ADR in the same change (skills: `write-design-doc`, `write-adr`).
 - Design documents and ADRs are Markdown in every project (also with Sphinx) and are linked
   from the developer guide. Never put them in source folders.
-- Every configuration field is documented, in the same change, in the project's annotated
-  configuration reference (e.g. a `configuration_*.json5` or the root `config.toml`).
+- Every configuration field is documented, in the same change, in the annotated reference
+  (e.g. `configuration_*.json5`, the root `config.toml`), which a test compares with the models.
 - Regenerate generated references (CLI help, configuration) with the project's scripts; skill
   `update-generated-docs`.
 - Docstrings and doc comments state contracts (arguments, return value, raised errors) and
