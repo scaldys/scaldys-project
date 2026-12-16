@@ -2,16 +2,24 @@ name: Release
 
 # A release is made from main only. GitHub cannot filter a tag push by branch, so
 # the job first checks that the tagged commit is on main, and publishes nothing
-# otherwise: a version published on PyPI can never be published again.
+# otherwise: a version published on PyPI can never be published again. Every check of
+# ci.yml runs first, and nothing is published if one fails.
 on:
   push:
     tags:
-      # Publish on any tag starting with a `v`, e.g. v1.2.3 (or v1.2.3rc1), on main
-      - v*
+      # A release version only, e.g. v1.2.3: a release candidate (v1.2.3-rc1, on develop)
+      # starts ci.yml, and publishes nothing.
+      - 'v[0-9]+.[0-9]+.[0-9]+'
 
 jobs:
+  ci:
+    name: Full CI
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+
   pypi:
     name: Publish to PyPI
+    needs: [ci]
     runs-on: ubuntu-latest
     # Environment and permissions trusted publishing.
     environment:

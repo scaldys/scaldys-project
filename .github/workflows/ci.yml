@@ -1,15 +1,35 @@
 # CI setup
-# Lint, format code and documentation, check type consistency, run tests with coverage and build
+# Lint, format code and documentation, check type consistency, run tests with coverage and build.
+# The repository is public, so its minutes are free: every push to a branch runs everything.
+# A push to main runs nothing: release.yml runs this workflow on the release tag (v<x.y.z>)
+# and publishes only if it passes. Tag a release candidate (v<x.y.z>-rc<n>) on develop first.
 name: Python Code Quality
 
 on:
   pull_request:
   push:
+    branches: ["**", "!main"]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+-rc[0-9]+"]
+  workflow_call: # release.yml
+  workflow_dispatch:
+  schedule:
+    - cron: "47 5 * * 1" # weekly: the dependency audit only
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # A newer push replaces the running CI of a branch, never that of a tag.
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   code_quality:
     name: Lint format and type consistency
+    # Not on the weekly run; the jobs that need this one are skipped with it.
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v7
@@ -39,6 +59,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v7
@@ -49,6 +70,7 @@ jobs:
     name: Build the project
     needs: [code_quality, test]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v7
@@ -61,6 +83,7 @@ jobs:
     # feature of uv; the flag only silences its warning.
     name: Dependency audit (uv audit)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v7

@@ -18,6 +18,14 @@
       fails with "not allowed to deploy to github-pages due to environment
       protection rules".
 
+**Changed**:
+    - A release is published on PyPI only after every check of CI has passed for
+      its tag.  The release and documentation workflows run on ``v<x.y.z>`` tags
+      only, no longer on any ``v*`` tag: a release candidate
+      (``v<x.y.z>-rc<n>``) runs CI and publishes nothing.
+    - CI no longer runs on a push to ``main``, which the release tag covers.  The
+      dependency audit also runs every week.
+
 
 [0.60.0] - 2026-12-14
 ---------------------

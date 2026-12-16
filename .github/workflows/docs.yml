@@ -2,13 +2,13 @@ name: Deploy Documentation
 
 # The user guide and the developer guide of a release, deployed to GitHub Pages
 # (public): the user guide at the site root, the developer guide under
-# /developer_guide/. From main only: on a v* tag, or a manual run, the job first
+# /developer_guide/. From main only: on a release tag, or a manual run, the job first
 # checks that the commit is on main and deploys nothing otherwise. GitHub cannot
 # filter a tag push by branch.
 on:
   push:
     tags:
-      - 'v*'
+      - 'v[0-9]+.[0-9]+.[0-9]+' # not a release candidate (v1.2.3-rc1)
   workflow_dispatch:
 
 permissions:

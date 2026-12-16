@@ -17,15 +17,17 @@ Overview
 ========
 
 Releases are triggered by pushing a version tag (e.g. ``v1.0.0``) to GitHub.
-The ``release.yml`` workflow then builds the distributions with ``uv build``
+The ``release.yml`` workflow then runs every check of ``ci.yml``, builds the
+distributions with ``uv build``
 and publishes them to PyPI via ``uv publish --trusted-publishing always``.
 In parallel, the ``docs.yml`` workflow builds the User Guide and the Developer
 Guide and deploys the updated documentation site to GitHub Pages (``https://scaldys.github.io/scaldys-project/``).
 
-CI (``ci.yml``) runs on every push and pull request: it lints, type-checks,
+CI (``ci.yml``) runs on every push to a branch except ``main``, on every pull
+request and on release candidates (``v1.0.0-rc1``): it lints, type-checks,
 tests across Ubuntu / macOS / Windows, verifies the build and audits the
-dependencies for known vulnerabilities.  A release
-should only be triggered once CI is green.
+dependencies for known vulnerabilities.  A release should only be triggered once
+CI is green for its release candidate.
 
 
 Why automated publishing?
@@ -155,7 +157,10 @@ The workflow files are located in the repository under ``.github/workflows/``.
 ci.yml
 ------
 
-Runs on every push and pull request::
+Runs on every push to a branch, on every pull request, on release candidates and
+on a manual start.  A push to ``main`` runs nothing: ``release.yml`` calls this
+workflow for the release tag.  The **audit** job also runs every week.  The
+repository is public, so its minutes are free::
 
     .github/workflows/ci.yml
 
@@ -172,8 +177,9 @@ Jobs:
 release.yml
 -----------
 
-Runs when a ``v*`` tag is pushed, and publishes only a tag on ``main``.  GitHub
-cannot filter a tag push by branch, so the job first checks that the tagged
+Runs when a version tag (``v1.0.0``, not a release candidate) is pushed, and
+publishes only a tag on ``main``.  The job **ci** runs every check of ``ci.yml``
+first, and nothing is published if one fails.  GitHub cannot filter a tag push by branch, so the job **pypi** then checks that the tagged
 commit is on ``main`` (``git merge-base --is-ancestor``, with the full
 history) and fails, publishing nothing, otherwise: a version published on PyPI
 can never be published again::
@@ -185,11 +191,16 @@ can never be published again::
     on:
       push:
         tags:
-          - v*
+          - 'v[0-9]+.[0-9]+.[0-9]+'
 
     jobs:
+      ci:
+        uses: ./.github/workflows/ci.yml
+        secrets: inherit
+
       pypi:
         name: Publish to PyPI
+        needs: [ci]
         runs-on: ubuntu-latest
         environment:
           name: release
@@ -215,7 +226,7 @@ can never be published again::
 docs.yml
 --------
 
-Runs when a ``v*`` tag is pushed (or triggered manually via
+Runs when a version tag is pushed, as ``release.yml`` (or triggered manually via
 ``workflow_dispatch``), and deploys only a commit on ``main``: the site is
 public, so the job first checks that the tagged commit (or the branch of a
 manual run) is on ``main`` and fails otherwise, deploying nothing::
@@ -227,7 +238,7 @@ manual run) is on ``main`` and fails otherwise, deploying nothing::
     on:
       push:
         tags:
-          - 'v*'
+          - 'v[0-9]+.[0-9]+.[0-9]+'
       workflow_dispatch:
 
     permissions:
@@ -302,7 +313,13 @@ Before tagging a release:
 Step 6 — Trigger a Release
 ============================
 
-Merge the release into ``main`` and push ``main``, then tag a commit of
+Tag the commit on ``develop`` as a release candidate.  The tag runs CI and
+publishes nothing; after a correction, tag ``-rc2``::
+
+    git tag v1.0.0-rc1
+    git push origin develop v1.0.0-rc1
+
+When CI is green, merge the release into ``main`` and push ``main``, then tag a commit of
 ``main`` and push the tag, to kick off both the ``release.yml`` and
 ``docs.yml`` workflows::
 
@@ -317,7 +334,7 @@ tag by name: ``git push --tags`` would push every local tag.
 
 GitHub Actions will:
 
-1. Check out the repository at the tagged commit.
+1. Run every check of ``ci.yml`` at the tagged commit.
 2. Build and publish package distributions to PyPI via ``release.yml``.
 3. Build the User Guide and the Developer Guide and deploy them to GitHub Pages
    (``https://scaldys.github.io/scaldys-project/``, the Developer Guide under
