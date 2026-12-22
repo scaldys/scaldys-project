@@ -11,6 +11,28 @@
 [Unreleased]
 ------------
 
+
+[0.60.1] - 2026-12-22
+---------------------
+
+**Security**:
+    - Dependencies upgraded, with ``docutils`` (used through Sphinx) going from
+      0.22.4 to 0.23.2 in the lock file.  Versions before 0.23.1 have two
+      published vulnerabilities:
+
+      - `CVE-2026-144963 <https://nvd.nist.gov/vuln/detail/CVE-2026-144963>`__
+        (GHSA-c3cf-rq9c-2hg9, high): TeX injection in the LaTeX writer via
+        image URIs.  Percent-encoded URIs in untrusted reStructuredText can
+        embed local files into the compiled output, even with ``raw_enabled``
+        and ``file_insertion_enabled`` disabled.
+      - `CVE-2026-144966 <https://nvd.nist.gov/vuln/detail/CVE-2026-144966>`__
+        (GHSA-v94f-35v7-v735, moderate): cross-site scripting in the HTML
+        writers via unescaped image ``:alt:`` text.
+
+      The lock file does not apply to projects that install
+      ``scaldys-project``: upgrade ``docutils`` there too, e.g. with
+      ``uv lock --upgrade-package docutils``.
+
 **Docs**:
     - *Publishing* (Developer Guide) explains how to let ``v*`` tags deploy
       to GitHub Pages: GitHub's default ``github-pages`` environment allows
