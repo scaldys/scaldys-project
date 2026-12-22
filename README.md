@@ -73,7 +73,7 @@ latest versions, you have two primary options:
    You can run it without permanent installation using `uvx`:
 
    ```bash
-   uvx uv-upgrade
+   uvx --from uv-upgrade uvup.exe
    ```
 
 1. **Native `uv` Workflow**\
